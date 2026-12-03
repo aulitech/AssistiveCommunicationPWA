@@ -16,6 +16,7 @@ import {
 import { DEFAULT_REPLY_MODEL, DEFAULT_SETTINGS, emptyStore, type PhraseStore } from '../../src/core/store'
 import { EMPTY_ALIASES, type AliasStore } from '../../src/core/phrases'
 import {
+  saveCalendarGrant,
   saveElevenLabs,
   saveReplyContext,
   saveAnswers,
@@ -690,6 +691,14 @@ describe('what a backup must never carry', () => {
     const file = serializeBackup(buildBackup({ ...state }))
 
     expect(file).not.toContain('sk-ant-secret-1234')
+  })
+
+  // Nor the calendar's access, which is this device's alone — see
+  // `loadCalendarGrant`.
+  it('leaves the calendar out of the file', () => {
+    saveCalendarGrant({ refreshToken: 'calendar-refresh-token' })
+    const { state } = fixture()
+    expect(serializeBackup(buildBackup({ ...state }))).not.toContain('calendar-refresh-token')
   })
 
   /**

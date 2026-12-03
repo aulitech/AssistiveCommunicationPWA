@@ -2,10 +2,19 @@
 // control: anyone who needs a slow dwell has to be able to set one before they
 // can sign in at all.
 
-import { useCallback, useMemo, useState } from 'react'
-import { SIGN_IN, SignInCancelled, configuredProviders, type Provider } from './auth'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  SIGN_IN,
+  SignInCancelled,
+  configuredProviders,
+  finishGoogleSignIn,
+  isGoogleReturn,
+  type OAuthUser,
+  type Provider,
+} from './auth'
 import { useSettings } from '../ui/settings'
-import { DEFAULT_SETTINGS, type User } from '../core/store'
+import { DEFAULT_SETTINGS, saveCalendarGrant, type User } from '../core/store'
+import { holdAccessToken } from '../listen/calendar'
 import { AppLogoIcon, AppleIcon, FacebookIcon, GoogleIcon } from '../ui/icons'
 import { DwellButton, DwellCursor, DwellLink, ScrollPane, SettingSpinner } from '../ui/controls'
 import { seconds } from '../ui/units'
@@ -30,8 +39,55 @@ const PROVIDER_LABELS: Record<Provider, string> = {
 export function SignInPage({ onSignIn }: { onSignIn: (user: User) => void }) {
   const { settings, update } = useSettings()
   const providers = useMemo(() => configuredProviders(), [])
-  const [loading, setLoading] = useState<User['provider'] | null>(null)
+  // Back from Google, the page opens already signing in.
+  const [loading, setLoading] = useState<User['provider'] | null>(() => (isGoogleReturn() ? 'google' : null))
   const [error, setError] = useState<string | null>(null)
+
+  const signedIn = useCallback(
+    (oauthUser: OAuthUser) =>
+      onSignIn({
+        name: oauthUser.name,
+        email: oauthUser.email,
+        provider: oauthUser.provider,
+        avatar: oauthUser.avatar,
+        // The provider's own id, kept because it is the only thing that means
+        // "the same account" on a second device — see `accountId`. Nothing is
+        // sent anywhere: it is hashed on this device into the address a
+        // synchronized board is stored under.
+        sub: oauthUser.sub,
+      }),
+    [onSignIn],
+  )
+
+  const failed = useCallback((err: unknown) => {
+    // Closing the popup, or saying no on Google's screen, is a decision, not a
+    // failure — say nothing.
+    if (!(err instanceof SignInCancelled)) setError(err instanceof Error ? err.message : 'Sign-in failed')
+    setLoading(null)
+  }, [])
+
+  // **The second half of signing in with Google**, on the page Google sent
+  // somebody back to. The calendar's grant is kept once the board is theirs —
+  // `onSignIn` has made it so by then — and never before, or it would be kept
+  // under whoever had the device last.
+  useEffect(() => {
+    if (!isGoogleReturn()) return
+    let live = true
+    finishGoogleSignIn().then(
+      ({ user, calendar }) => {
+        if (!live) return
+        signedIn(user)
+        if (calendar) {
+          saveCalendarGrant({ refreshToken: calendar.refreshToken })
+          holdAccessToken(calendar.refreshToken, calendar.tokens)
+        }
+      },
+      err => live && failed(err),
+    )
+    return () => {
+      live = false
+    }
+  }, [signedIn, failed])
 
   const handleOAuth = useCallback(
     async (provider: User['provider']) => {
@@ -42,27 +98,12 @@ export function SignInPage({ onSignIn }: { onSignIn: (user: User) => void }) {
       setError(null)
       setLoading(provider)
       try {
-        const oauthUser = await SIGN_IN[provider]()
-        onSignIn({
-          name: oauthUser.name,
-          email: oauthUser.email,
-          provider: oauthUser.provider,
-          avatar: oauthUser.avatar,
-          // The provider's own id, kept because it is the only thing that means
-          // "the same account" on a second device — see `accountId`. Nothing is
-          // sent anywhere: it is hashed on this device into the address a
-          // synchronized board is stored under.
-          sub: oauthUser.sub,
-        })
+        signedIn(await SIGN_IN[provider]())
       } catch (err) {
-        // Closing the popup is a decision, not a failure — say nothing.
-        if (!(err instanceof SignInCancelled)) {
-          setError(err instanceof Error ? err.message : 'Sign-in failed')
-        }
-        setLoading(null)
+        failed(err)
       }
     },
-    [onSignIn],
+    [onSignIn, signedIn, failed],
   )
 
   const dwellMs = settings.actionDwellMs

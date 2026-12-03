@@ -4,12 +4,15 @@
 // docs/oauth-setup.md. A provider with no credential is reported as
 // unconfigured rather than offered and then failing.
 //
-// Scope note: there is no backend. Nothing here authenticates anyone to a
-// server — it personalises this device with a name, email and picture, and the
-// token is discarded once those are read. Do not treat a signed-in user as
-// having proven anything.
+// Scope note: nothing here authenticates anyone to a server — it personalises
+// this device with a name, email and picture. Do not treat a signed-in user as
+// having proven anything. **The one token kept is Google's for the calendar**,
+// asked for at sign-in so suggested answers can read it: a refresh token kept on
+// this device, renewed through `/api/google-token` — see `listen/calendar.ts`.
+// Every other token is discarded once the profile is read.
 
 import { writeKey } from '../core/store'
+import { CALENDAR_SCOPE, grantsCalendar, googleTokens, type GoogleTokens } from '../listen/calendar'
 
 export interface OAuthUser {
   name: string
@@ -103,62 +106,128 @@ function loadScript(src: string, id: string): Promise<void> {
 }
 
 // ── Google ────────────────────────────────────────────────────────────────────
-// Uses the OAuth token flow rather than One Tap. One Tap needs Google's own
-// rendered button and is suppressed outright in browsers without third-party
-// cookies, which would leave a dwell user staring at a button that does nothing.
+// **A redirect to Google and back, rather than a popup.** Google is asked at
+// sign-in for read-only access to the calendar as well as who somebody is, so
+// suggested answers can look up their plans — see `listen/calendar.ts`. Keeping
+// that access past the hour a page is given needs a refresh token, and Google
+// issues one only through this flow (`access_type=offline`), with the consent
+// screen each time (`prompt=consent`), so every device that signs in is given
+// its own. A popup could not ask for either. And a redirect is a page changing
+// rather than a window opening, which no browser blocks however it was started.
+//
+// The code Google sends back is exchanged by `/api/google-token`, which holds
+// the app's secret; the person's own name, email and picture are then read with
+// the access token, as before. Google's screen lets somebody untick the
+// calendar, and that is a sign-in without it.
 
-interface TokenResponse {
-  access_token?: string
-  error?: string
-}
+/** Where Google sends somebody back — registered with the client as a redirect URI. */
+export const GOOGLE_RETURN = '/auth/google'
+const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
+/** The round trip's own check, kept in this tab only and only for the trip. */
+const GOOGLE_STATE = 'peri_google_state'
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        oauth2: {
-          initTokenClient(config: {
-            client_id: string
-            scope: string
-            callback: (r: TokenResponse) => void
-            error_callback?: (e: { type?: string; message?: string }) => void
-          }): { requestAccessToken(): void }
-        }
-      }
-    }
-  }
-}
+const returnAddress = () => `${window.location.origin}${GOOGLE_RETURN}`
 
 export async function signInWithGoogle(): Promise<OAuthUser> {
-  const id = clientId('google')
-  await loadScript('https://accounts.google.com/gsi/client', 'gsi-client')
-  if (!window.google?.accounts?.oauth2) throw new Error('Google sign-in failed to load')
+  window.location.assign(googleAuthAddress())
+  // The page is leaving for Google; what comes back is `finishGoogleSignIn`.
+  return new Promise(() => {})
+}
 
-  const token = await new Promise<string>((resolve, reject) => {
-    const client = window.google!.accounts.oauth2.initTokenClient({
-      client_id: id,
-      scope: 'openid email profile',
-      callback: response => {
-        if (response.access_token) resolve(response.access_token)
-        else reject(new SignInCancelled('google'))
-      },
-      error_callback: () => reject(new SignInCancelled('google')),
-    })
-    client.requestAccessToken()
+/**
+ * Where signing in with Google goes: Google's own screen, asking for who
+ * somebody is and for read-only access to their calendar, with a fresh check
+ * for the round trip kept in this tab.
+ */
+export function googleAuthAddress(): string {
+  const id = clientId('google')
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+  try {
+    sessionStorage.setItem(GOOGLE_STATE, state)
+  } catch {
+    // A tab that keeps nothing cannot check the trip, and is told so on return.
+  }
+  const params = new URLSearchParams({
+    client_id: id,
+    redirect_uri: returnAddress(),
+    response_type: 'code',
+    scope: `openid email profile ${CALENDAR_SCOPE}`,
+    access_type: 'offline',
+    prompt: 'consent',
+    include_granted_scopes: 'true',
+    state,
   })
+  return `${GOOGLE_AUTH}?${params}`
+}
+
+/** Whether this page is Google sending somebody back from signing in. */
+export const isGoogleReturn = () => window.location.pathname === GOOGLE_RETURN
+
+export interface GoogleSignIn {
+  user: OAuthUser
+  /** Read-only access to the calendar, where Google was told yes to it. */
+  calendar: { refreshToken: string; tokens: GoogleTokens } | null
+}
+
+const COULD_NOT_FINISH = 'Google sign-in could not be finished. Try again.'
+
+let finishing: { code: string; done: Promise<GoogleSignIn> } | null = null
+
+/**
+ * The second half of signing in with Google, on the page Google sent somebody
+ * back to. **Once for each code**, however many times it is asked — React runs
+ * an effect twice in development, and the code is good for one exchange. The
+ * address it came on is put back to the app's own before anything else happens,
+ * so asking again finds no code and is given the first answer, and a reload
+ * cannot try it again.
+ */
+export function finishGoogleSignIn(): Promise<GoogleSignIn> {
+  const code = new URL(window.location.href).searchParams.get('code') ?? ''
+  if (!finishing || (code && code !== finishing.code)) finishing = { code, done: finish() }
+  return finishing.done
+}
+
+async function finish(): Promise<GoogleSignIn> {
+  const params = new URL(window.location.href).searchParams
+  let expected: string | null
+  try {
+    expected = sessionStorage.getItem(GOOGLE_STATE)
+    sessionStorage.removeItem(GOOGLE_STATE)
+  } catch {
+    expected = null
+  }
+  window.history.replaceState(null, '', '/')
+
+  // Declining on Google's screen is a decision, not a failure.
+  if (params.get('error')) throw new SignInCancelled('google')
+  const code = params.get('code')
+  if (!code || !expected || params.get('state') !== expected) throw new Error(COULD_NOT_FINISH)
+
+  const exchanged = await googleTokens({ code, redirect_uri: returnAddress() })
+  if (!exchanged.ok)
+    throw new Error(
+      exchanged.error === 'missing' || exchanged.error === 'not-configured'
+        ? 'Google sign-in is not set up on this server yet.'
+        : COULD_NOT_FINISH,
+    )
+  const { tokens } = exchanged
 
   const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
   })
   if (!res.ok) throw new Error('Could not read your Google profile')
   const claims = (await res.json()) as Record<string, string>
 
   return {
-    provider: 'google',
-    sub: claims.sub,
-    name: claims.name || claims.email || 'Google user',
-    email: claims.email ?? '',
-    avatar: claims.picture,
+    user: {
+      provider: 'google',
+      sub: claims.sub,
+      name: claims.name || claims.email || 'Google user',
+      email: claims.email ?? '',
+      avatar: claims.picture,
+    },
+    calendar:
+      tokens.refresh_token && grantsCalendar(tokens.scope) ? { refreshToken: tokens.refresh_token, tokens } : null,
   }
 }
 

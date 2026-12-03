@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { linkAccount } from '../voice/elevenlabs'
 import { checkReplyKey } from '../listen/suggest'
+import { canReadCalendar, disconnectCalendar } from '../listen/calendar'
 import { hasTranslateKey } from '../translate/client'
 import { needsTranslation } from '../core/translation'
 import type { SyncControl } from '../sync/use-sync'
@@ -175,6 +176,7 @@ export function SettingsPanel({
   onPictureChange,
   onForgetConversation,
   onOpenIntroduction,
+  signedInWithGoogle,
 }: {
   /** Only so the reset confirmation can offer a backup before it wipes them. */
   store: PhraseStore
@@ -187,6 +189,8 @@ export function SettingsPanel({
    */
   account: ElevenLabsAccount | null
   onAccountChange: (next: ElevenLabsAccount | null) => void
+  /** Whether the calendar can be offered at all: Google is the only sign-in with one. */
+  signedInWithGoogle: boolean
   /** The key behind a suggested reply, held by the screen because sync sends it. */
   replyKey: string
   onReplyKeyChange: (next: string) => void
@@ -369,6 +373,7 @@ export function SettingsPanel({
         <SyncRow sync={sync} />
         <ElevenLabsRow account={account} onChange={onAccountChange} />
         <SuggestedRepliesRow value={replyKey} onChange={onReplyKeyChange} onForget={onForgetConversation} />
+        <CalendarRow google={signedInWithGoogle} />
 
         {/* Last, and away from the values it undoes. Every revert above puts one
             setting back; this puts the whole device back, and the two should not
@@ -884,6 +889,45 @@ function ElevenLabsRow({
  * the same one and this panel spans the viewport in rooms with other people in
  * them.
  */
+/**
+ * **Whether suggested answers may read their Google Calendar** — see
+ * `listen/calendar.ts`. Asked on Google's own screen at sign-in rather than
+ * here, so there is nothing to switch on: this row says whether it was said
+ * yes to, and takes it back. Taking it back hands the access back to Google as
+ * well, so it is gone from everywhere rather than only from this device; having
+ * it again is signing in with Google again.
+ */
+function CalendarRow({ google }: { google: boolean }) {
+  const [connected, setConnected] = useState(canReadCalendar)
+  return (
+    <div className="setting-row eleven-row">
+      <span className="setting-label">Your calendar</span>
+      <div className="setting-control eleven-control">
+        {connected && (
+          <>
+            <span className="eleven-status">Connected</span>
+            <PanelButton
+              kind="danger"
+              label="Disconnect"
+              onActivate={() => {
+                void disconnectCalendar()
+                setConnected(false)
+              }}
+            />
+          </>
+        )}
+        <p className="eleven-note">
+          {connected
+            ? "Suggested answers can read your Google Calendar, only when a question is about your plans and only the days and words it needs. What they find goes to Anthropic with the question: each event's title, time and place — never its description or who else is invited. Google gave this device its own access when you signed in; it is never in a backup file and never sent to your other devices. Disconnect takes it back at Google too."
+            : google
+              ? "Suggested answers can read your Google Calendar when a question is about your plans. To let them, sign out, sign in with Google again and say yes to the calendar on Google's screen."
+              : 'Sign in with Google to let suggested answers read your calendar when a question is about your plans.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function SuggestedRepliesRow({
   value,
   onChange,

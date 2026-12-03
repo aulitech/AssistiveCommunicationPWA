@@ -96,6 +96,9 @@ export const PRIVACY: ProseDocument = {
         text(
           'Where answering needs something looked up, Anthropic searches the web for it, so the question reaches a search provider as well. That happens only inside an answer, and only when the question needs it.',
         ),
+        text(
+          "If you sign in with Google and say yes to your calendar on Google's screen, suggested answers can read it. It is read only inside an answer, only when the question is about your plans, and only for the days and words that question needs. What is found — each event's title, time and place, never its description or who else is invited — goes to Anthropic with the question. Peri reads your calendar and never changes it. Google gives each device you sign in on its own access, kept on that device, never in a backup file and never sent to your other devices. To renew that access every hour, the device sends it to our server, which passes it to Google and passes back a new one, keeping nothing. Disconnect, under Settings → Your calendar, removes it from the device and takes it back at Google; you can also take it back at myaccount.google.com/permissions.",
+        ),
       ],
     },
     {
@@ -135,10 +138,13 @@ export const PRIVACY: ProseDocument = {
           'Signing in with Google, Apple or Facebook is optional — the app works fully as a guest, and does exactly the same things either way. What differs is whose board it is: an account’s board opens for that account and no other, while every guest on a device shares one.',
         ),
         text(
-          'If you do sign in, that provider gives us your name, email address, profile picture and the account number they use for you. We store them on your device to show in the menu and to know whose board to open, and we discard the access token immediately. We do not send any of it anywhere.',
+          'If you do sign in, that provider gives us your name, email address, profile picture and the account number they use for you. We store them on your device to show in the menu and to know whose board to open. We do not send any of it anywhere.',
         ),
         text(
           'The account number is used for two things. On your device, your board is kept under it, so that it opens for your account and nobody else’s. With Synchronize on, it is mixed into your passphrase to work out the address your encrypted board is stored under. It is never sent to us and never leaves your device — what leaves is the address, which cannot be turned back into it.',
+        ),
+        text(
+          'Apple and Facebook give the app an access token, which we discard once your name and email are read. Google also asks whether suggested answers may read your calendar, and if you say yes the access it gives is kept on your device for that — see Listening. To sign you in, the code Google sends back passes through our server once, to be exchanged for that access; the server keeps nothing.',
         ),
         text(
           'Using a sign-in button means that provider knows you signed in to this app. What they do with that is governed by their own privacy policy, not this one.',

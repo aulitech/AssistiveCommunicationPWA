@@ -431,7 +431,7 @@ export const HELP_SECTIONS: ProseSection[] = [
         'Spoken language — see Speaking another language.',
         'Presentation background — a picture to show behind the words in the presentation window. It is not in backups. With Synchronize on it goes to your other devices, locked with your passphrase like the board.',
         'Voice — :choose: opens a full screen of voices, with :up: and :down: at its right edge. Each one speaks as you choose it, so you can try several. Done keeps the last one; Cancel puts back the one you started with.',
-        'Synchronize, ElevenLabs and Suggested answers — see Keeping two devices the same, Better voices and Getting suggested answers.',
+        'Synchronize, ElevenLabs, Suggested answers and Your calendar — see Keeping two devices the same, Better voices and Getting suggested answers.',
         'Reset to Factory Defaults, at the very bottom, puts this board back to how Peri arrived — phrases, categories, lists, settings and any linked account. It offers to save a backup first, and you stay signed in.',
       ),
       text(
@@ -637,6 +637,16 @@ export const HELP_SECTIONS: ProseSection[] = [
       ),
       text(
         'Without a key nothing is offered and nothing is sent, and everything else about listening works exactly the same.',
+      ),
+      text(
+        "Signed in with Google, the answers can use your calendar. Google's screen asks when you sign in, and you can untick it there.",
+      ),
+      list(
+        'It is only looked at when a question is about your plans — "when is the dentist?", "what are you doing on Saturday?" — and only for the days and words that question needs.',
+        "What it finds goes to Anthropic with the question: each event's title, time and place, never its description or who else is invited.",
+        'It is read as what you planned, not what happened: an answer can say you have the dentist at ten, never that you went or how it was.',
+        'Each device you sign in on has its own access, never in a backup file and never sent to your other devices.',
+        'Settings → Your calendar says whether it is connected. Disconnect takes the access back at Google as well; signing in with Google again gives it back.',
       ),
     ],
   },

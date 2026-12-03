@@ -4,7 +4,7 @@ Peri can offer Google, Apple and Facebook sign-in. **All three are optional.** A
 
 ## What sign-in actually does here
 
-This app has no backend. Signing in fetches a name, email and picture to personalise the device, and the token is discarded straight away. Nothing is uploaded and nothing is stored server-side.
+Signing in fetches a name, email and picture to personalise the device. Apple's and Facebook's tokens are discarded straight away. **Google's is the exception**: Google is also asked for read-only access to the person's calendar, for suggested answers, and if they say yes the refresh token Google gives is kept on their device. Turning Google's code into tokens, and renewing them, needs the app's client secret, so one small function does it — `netlify/functions/google-token.ts` — and stores nothing.
 
 That means **sign-in here is not authentication in the security sense** — no server ever verifies the token, so a signed-in user has not proven anything to anyone. Don't build a feature on the assumption that they have. If real accounts are ever needed, that requires a backend that verifies the token, and this document is only the first half of the job.
 
@@ -18,7 +18,7 @@ cp .env.example .env.local
 
 For the deployed site, add the same names in **Netlify → Site configuration → Environment variables**. Vite inlines them at build time, so **a change needs a redeploy**, not just a save.
 
-These values are public — Vite bakes them into the JavaScript bundle, and OAuth client IDs are designed to be public. Never put a client *secret* in them; this app has no backend and needs none.
+These values are public — Vite bakes them into the JavaScript bundle, and OAuth client IDs are designed to be public. **The one secret, Google's client secret, is `GOOGLE_CLIENT_SECRET` — never a `VITE_` name**, which would put it in the bundle. It goes in `.env.local` for the development server and in Netlify's environment variables for the function, and nowhere else.
 
 ## The URLs you will be asked for
 
@@ -36,25 +36,30 @@ Deploy previews use a different hostname per PR. Google does not accept wildcard
 
 ## Google
 
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a project, or pick an existing one.
-2. **APIs & Services → OAuth consent screen.**
+Google sign-in is a redirect to Google and back to `/auth/google`, asking for who somebody is and for read-only access to their calendar (`calendar.readonly`), offline, with Google's consent screen every time — so each device that signs in is given its own refresh token. Google's screen lets the person untick the calendar; that is a sign-in without it.
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and pick the project.
+2. **APIs & Services → Library**: enable the **Google Calendar API**.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Data access).
    - User type: **External**.
-   - Fill in app name, support email and developer contact.
-   - Scopes: add `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`. Nothing else is needed.
-   - While the app is in **Testing**, only accounts you list as test users can sign in. Add your own. Publishing is only needed for general availability, and with these three scopes it does not require Google's verification review.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID.**
-   - Application type: **Web application**.
-   - **Authorised JavaScript origins** — add each origin, with no trailing slash:
-     - `http://localhost:5173`
-     - `https://aulitalk.netlify.app`
-   - **Authorised redirect URIs** — leave empty. This app uses the popup token flow, which does not redirect.
-4. Copy the client ID (it ends in `.apps.googleusercontent.com`) into:
+   - Scopes: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, and **`.../auth/calendar.readonly`**.
+   - `calendar.readonly` is a **sensitive** scope. While the app is unverified, Google shows a "Google hasn't verified this app" screen at sign-in, and at most 100 accounts can grant it. To lift both, submit the app for **verification**: Google asks for the privacy policy (`/privacy`), a short video of the calendar being used, and a justification. It costs nothing and takes days to weeks. Gmail would be a *restricted* scope, which also needs a paid yearly security assessment; Peri does not ask for it.
+4. **APIs & Services → Credentials** → the **Web application** OAuth client.
+   - **Authorised JavaScript origins**: `http://localhost:5173` and `https://peri.auli.tech`.
+   - **Authorised redirect URIs** — exactly these, with the path:
+     - `http://localhost:5173/auth/google`
+     - `https://peri.auli.tech/auth/google`
+   - Google accepts `http` only for `localhost`, so a phone on the development server's LAN address cannot sign in with Google. Use guest there, or test Google on production.
+5. Copy the client ID and the **client secret**:
 
 ```
-VITE_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+VITE_GOOGLE_CLIENT_ID=...apps.googleusercontent.com   # .env.local and Netlify
+GOOGLE_CLIENT_SECRET=...                              # .env.local and Netlify — never VITE_
 ```
 
-**If it fails:** `redirect_uri_mismatch` or `origin_mismatch` almost always means the origin does not match exactly — check `http` vs `https`, the port, and that there is no trailing slash. Changes can take a few minutes to take effect.
+In Netlify, give `GOOGLE_CLIENT_SECRET` the **Functions** scope (it is read by the function at run time, not by the build).
+
+**If it fails:** `redirect_uri_mismatch` means the redirect URI is not listed exactly — `http` vs `https`, the port, and the `/auth/google` path. "Google sign-in is not set up on this server yet" means the function has no secret, or it was not deployed. Changes in the console can take a few minutes to take effect.
 
 ---
 

@@ -70,66 +70,164 @@ const autoLoadScripts = () => {
   return () => observer.disconnect()
 }
 
+/**
+ * **Google by a redirect and back**, asking for read-only access to the
+ * calendar beside who somebody is — the only flow Google gives a refresh token
+ * on (`access_type=offline`), with its consent screen every time
+ * (`prompt=consent`) so each device that signs in is given one of its own.
+ */
 describe('Google', () => {
-  const stubGis = (behaviour: 'ok' | 'cancel' | 'error') => {
-    vi.stubGlobal('google', {
-      accounts: {
-        oauth2: {
-          initTokenClient: (config: {
-            callback: (r: { access_token?: string }) => void
-            error_callback?: (e: object) => void
-          }) => ({
-            requestAccessToken: () => {
-              if (behaviour === 'ok') config.callback({ access_token: 'tok' })
-              else if (behaviour === 'cancel') config.callback({})
-              else config.error_callback?.({ type: 'popup_closed' })
-            },
-          }),
-        },
-      },
-    })
-  }
+  const CALENDAR = 'https://www.googleapis.com/auth/calendar.readonly'
 
-  it('returns a profile from the token flow', async () => {
-    const stop = autoLoadScripts()
-    stubGis('ok')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({ sub: '42', name: 'Ada Lovelace', email: 'ada@example.com', picture: 'p.png' }),
-      })),
+  /** Google sending somebody back, as the page would open on it. */
+  const backFromGoogle = (query: string) => window.history.pushState(null, '', `/auth/google?${query}`)
+
+  /** The function and Google's profile, answering as they would. */
+  const services = (
+    tokens: Record<string, unknown>,
+    profile = { sub: '42', name: 'Ada Lovelace', email: 'ada@example.com', picture: 'p.png' },
+  ) =>
+    vi.fn(async (url: string) =>
+      url === '/api/google-token'
+        ? new Response(JSON.stringify(tokens), { status: 200, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify(profile), { status: 200, headers: { 'content-type': 'application/json' } }),
     )
 
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    sessionStorage.clear()
+  })
+
+  it('goes to Google asking for the calendar, offline and with its consent screen', async () => {
     const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
-    await expect(auth.signInWithGoogle()).resolves.toEqual({
+    const address = new URL(auth.googleAuthAddress())
+    expect(address.origin + address.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
+    const params = address.searchParams
+    expect(params.get('client_id')).toBe('abc')
+    expect(params.get('response_type')).toBe('code')
+    expect(params.get('redirect_uri')).toBe(`${window.location.origin}/auth/google`)
+    expect(params.get('scope')!.split(' ')).toEqual(['openid', 'email', 'profile', CALENDAR])
+    expect(params.get('access_type')).toBe('offline')
+    expect(params.get('prompt')).toBe('consent')
+    // The round trip's own check, kept in this tab for when it comes back.
+    expect(params.get('state')).toMatch(/^[0-9a-f]{32}$/)
+    expect(sessionStorage.getItem('peri_google_state')).toBe(params.get('state'))
+  })
+
+  it('finishes on the way back: the profile, and the calendar Google said yes to', async () => {
+    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
+    const fetcher = services({
+      access_token: 'access',
+      expires_in: 3599,
+      scope: `openid email profile ${CALENDAR}`,
+      refresh_token: 'refresh',
+    })
+    vi.stubGlobal('fetch', fetcher)
+    backFromGoogle(`code=the-code&state=${state}`)
+    expect(auth.isGoogleReturn()).toBe(true)
+
+    const done = await auth.finishGoogleSignIn()
+    expect(done.user).toEqual({
       provider: 'google',
       sub: '42',
       name: 'Ada Lovelace',
       email: 'ada@example.com',
       avatar: 'p.png',
     })
-    stop()
+    expect(done.calendar?.refreshToken).toBe('refresh')
+    // The code went to the function with the address it was issued for.
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/google-token')
+    expect(JSON.parse(String(init.body))).toEqual({
+      code: 'the-code',
+      redirect_uri: `${window.location.origin}/auth/google`,
+    })
+    // The code is gone from the address, so a reload cannot try it again.
+    expect(window.location.pathname + window.location.search).toBe('/')
   })
 
-  it.each(['cancel', 'error'] as const)('treats %s as a cancellation, not a failure', async behaviour => {
-    const stop = autoLoadScripts()
-    stubGis(behaviour)
+  it.each([
+    [
+      'the calendar was unticked',
+      { access_token: 'a', expires_in: 3599, scope: 'openid email profile', refresh_token: 'r' },
+    ],
+    ['no refresh token came', { access_token: 'a', expires_in: 3599, scope: `openid ${CALENDAR}` }],
+  ])('signs in without the calendar where %s', async (_, tokens) => {
     const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
-    await expect(auth.signInWithGoogle()).rejects.toThrow(/cancelled/i)
-    stop()
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
+    vi.stubGlobal('fetch', services(tokens))
+    backFromGoogle(`code=c&state=${state}`)
+    const done = await auth.finishGoogleSignIn()
+    expect(done.user.sub).toBe('42')
+    expect(done.calendar).toBeNull()
+  })
+
+  it("treats saying no on Google's screen as a cancellation, not a failure", async () => {
+    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
+    backFromGoogle(`error=access_denied&state=${state}`)
+    await expect(auth.finishGoogleSignIn()).rejects.toBeInstanceOf(auth.SignInCancelled)
+  })
+
+  // The check that the trip back is the one this tab started: a code arriving
+  // with no state, or somebody else's, is not exchanged at all.
+  it.each([
+    ['another trip', (state: string) => `code=c&state=${state}x`],
+    ['no check at all', () => 'code=c'],
+  ])('refuses a return from %s, and sends the code nowhere', async (_, query) => {
+    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')!
+    const fetcher = services({})
+    vi.stubGlobal('fetch', fetcher)
+    backFromGoogle(query(state))
+    await expect(auth.finishGoogleSignIn()).rejects.toThrow(/could not be finished/i)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('says so where the server cannot exchange the code', async () => {
+    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
+    // The function missing: the catch-all answers with the app's own page.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+      ),
+    )
+    backFromGoogle(`code=c&state=${state}`)
+    await expect(auth.finishGoogleSignIn()).rejects.toThrow(/not set up on this server/i)
   })
 
   it('reports a profile fetch that fails', async () => {
-    const stop = autoLoadScripts()
-    stubGis('ok')
+    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+      vi.fn(async (url: string) =>
+        url === '/api/google-token'
+          ? new Response(JSON.stringify({ access_token: 'a', expires_in: 1, scope: '' }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            })
+          : new Response('{}', { status: 500 }),
+      ),
     )
+    backFromGoogle(`code=c&state=${state}`)
+    await expect(auth.finishGoogleSignIn()).rejects.toThrow(/profile/i)
+  })
+
+  // A code is good for one exchange, and React runs an effect twice in
+  // development: the second ask is the first answer, not a second exchange.
+  it('finishes once a page, however many times it is asked', async () => {
     const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
-    await expect(auth.signInWithGoogle()).rejects.toThrow(/profile/i)
-    stop()
+    const state = new URL(auth.googleAuthAddress()).searchParams.get('state')
+    const fetcher = services({ access_token: 'a', expires_in: 3599, scope: 'openid' })
+    vi.stubGlobal('fetch', fetcher)
+    backFromGoogle(`code=c&state=${state}`)
+    const [first, second] = await Promise.all([auth.finishGoogleSignIn(), auth.finishGoogleSignIn()])
+    expect(second).toBe(first)
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/google-token')).toHaveLength(1)
   })
 })
 
@@ -138,10 +236,10 @@ describe('script loading', () => {
   // right id existed, so a second attempt during the first load continued with
   // the SDK still undefined.
   it('waits for an in-flight load rather than resolving early', async () => {
-    const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
+    const auth = await loadAuth({ VITE_APPLE_CLIENT_ID: 'abc' })
 
-    const first = auth.signInWithGoogle()
-    const second = auth.signInWithGoogle()
+    const first = auth.signInWithApple()
+    const second = auth.signInWithApple()
     // Neither may settle while the script is still loading.
     const settled = await Promise.race([
       Promise.allSettled([first, second]).then(() => 'settled'),
@@ -150,9 +248,9 @@ describe('script loading', () => {
     expect(settled).toBe('still waiting')
 
     // Only one tag is added for the two attempts.
-    expect(document.querySelectorAll('#gsi-client')).toHaveLength(1)
+    expect(document.querySelectorAll('#apple-auth')).toHaveLength(1)
 
-    document.getElementById('gsi-client')!.dispatchEvent(new Event('load'))
+    document.getElementById('apple-auth')!.dispatchEvent(new Event('load'))
     await expect(first).rejects.toThrow()
     await expect(second).rejects.toThrow()
   })
