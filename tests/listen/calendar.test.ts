@@ -58,7 +58,7 @@ describe('looking at it', () => {
     expect(new Date(query.get('timeMax')!)).toEqual(new Date(2026, 10, 21))
     expect(query.get('singleEvents')).toBe('true')
     expect(query.get('q')).toBe('dentist')
-    expect(query.get('fields')).toBe('items(summary,location,status,start,end)')
+    expect(query.get('fields')).toBe('items(id,summary,location,status,start,end)')
     expect((init!.headers as Record<string, string>).Authorization).toBe('Bearer access')
   })
 
@@ -198,5 +198,254 @@ describe('disconnecting', () => {
     )
     await disconnectCalendar()
     expect(canReadCalendar()).toBe(false)
+  })
+})
+
+const EVENTS = 'https://www.googleapis.com/auth/calendar.events'
+const READ = 'https://www.googleapis.com/auth/calendar.readonly'
+const CONTACTS = 'https://www.googleapis.com/auth/contacts.readonly'
+
+describe('what the grant allows', () => {
+  it.each([
+    ['a grant from before it said', undefined, [true, false, false]],
+    ['the calendar to read', `openid ${READ}`, [true, false, false]],
+    ['the calendar to change', `openid ${EVENTS}`, [true, true, false]],
+    ['the contacts alone', `openid ${CONTACTS}`, [false, false, true]],
+    ['everything', `openid ${EVENTS} ${CONTACTS}`, [true, true, true]],
+  ])('reads %s', async (_, scope, [read, change, contacts]) => {
+    const { canReadCalendar, canChangeCalendar, canReadContacts } = await load()
+    saveCalendarGrant(scope === undefined ? { refreshToken: 'refresh' } : { refreshToken: 'refresh', scope })
+    expect([canReadCalendar(), canChangeCalendar(), canReadContacts()]).toEqual([read, change, contacts])
+  })
+})
+
+describe('an event an answer could change', () => {
+  const dentist = {
+    id: 'ev1',
+    summary: 'Dentist',
+    start: { dateTime: '2026-11-19T10:00:00+00:00' },
+    end: { dateTime: '2026-11-19T10:30:00+00:00' },
+  }
+
+  it('is shown with its id, and kept as seen, where the calendar can be changed', async () => {
+    const { calendarEvents } = await load()
+    saveCalendarGrant({ refreshToken: 'refresh', scope: EVENTS })
+    services({ items: [dentist] })
+    const seen = new Map()
+    expect(await calendarEvents({ from: '2026-11-19', to: '2026-11-19' }, seen)).toBe(
+      '2026-11-19 10:00 to 10:30: Dentist [event ev1]',
+    )
+    expect(seen.get('ev1')).toEqual({ title: 'Dentist', start: '2026-11-19 10:00' })
+  })
+
+  it('is shown without one where it can only be read', async () => {
+    const { calendarEvents } = await load()
+    services({ items: [dentist] })
+    const seen = new Map()
+    expect(await calendarEvents({ from: '2026-11-19', to: '2026-11-19' }, seen)).toBe(
+      '2026-11-19 10:00 to 10:30: Dentist',
+    )
+    expect(seen.size).toBe(0)
+  })
+})
+
+describe('the change an answer carries', () => {
+  const events = new Map([['ev1', { title: 'Dentist', start: '2026-11-19 10:00' }]])
+  const people = new Map([['sam@example.com', 'Sam Smith']])
+
+  it('adds an appointment, inviting somebody it looked up', async () => {
+    const { readChange } = await load()
+    expect(
+      readChange(
+        {
+          calendar: 'add',
+          title: 'Dinner with Sam',
+          start: '2026-12-04T19:00',
+          end: '2026-12-04T21:00',
+          where: 'The Crown',
+          invite: ['Sam@Example.com'],
+        },
+        events,
+        people,
+      ),
+    ).toEqual({
+      kind: 'add',
+      title: 'Dinner with Sam',
+      start: '2026-12-04T19:00',
+      end: '2026-12-04T21:00',
+      where: 'The Crown',
+      invite: [{ email: 'sam@example.com', name: 'Sam Smith' }],
+    })
+  })
+
+  it('moves and cancels an event it read, described as the calendar has it', async () => {
+    const { readChange } = await load()
+    expect(
+      readChange(
+        { calendar: 'move', event: 'ev1', start: '2026-11-20T11:00', end: '2026-11-20T11:30' },
+        events,
+        people,
+      ),
+    ).toEqual({ kind: 'move', event: 'ev1', title: 'Dentist', start: '2026-11-20T11:00', end: '2026-11-20T11:30' })
+    expect(readChange({ calendar: 'cancel', event: 'ev1', title: 'Something else' }, events, people)).toEqual({
+      kind: 'cancel',
+      event: 'ev1',
+      title: 'Dentist',
+      start: '2026-11-19 10:00',
+    })
+  })
+
+  // What the model may name is what it was shown: an event it never read, or
+  // an address it wrote itself, is refused rather than acted on.
+  it.each([
+    ['an event it never read', { calendar: 'cancel', event: 'made-up' }],
+    [
+      'somebody it never looked up',
+      {
+        calendar: 'add',
+        title: 'Tea',
+        start: '2026-12-04T15:00',
+        end: '2026-12-04T16:00',
+        invite: ['stranger@example.com'],
+      },
+    ],
+    [
+      'an end before its start',
+      { calendar: 'add', title: 'Tea', start: '2026-12-04T15:00', end: '2026-12-04T14:00' },
+    ],
+    [
+      'a day that is not one',
+      { calendar: 'add', title: 'Tea', start: '2026-02-30T15:00', end: '2026-02-30T16:00' },
+    ],
+    ['a time and a day mixed', { calendar: 'add', title: 'Tea', start: '2026-12-04', end: '2026-12-04T16:00' }],
+    ['more than a month', { calendar: 'add', title: 'Away', start: '2026-12-01', end: '2027-02-01' }],
+    ['no title', { calendar: 'add', title: ' ', start: '2026-12-04T15:00', end: '2026-12-04T16:00' }],
+    ['something else entirely', { calendar: 'delete-everything' }],
+    ['not an object', 'add dinner'],
+  ])('refuses %s', async (_, raw) => {
+    const { readChange } = await load()
+    expect(readChange(raw, events, people)).toBeNull()
+  })
+
+  it('is described on its cell, and again once it is done', async () => {
+    const { describeChange } = await load()
+    const add = {
+      kind: 'add' as const,
+      title: 'Dinner',
+      start: '2026-12-04T19:00',
+      end: '2026-12-04T21:00',
+      invite: [{ email: 's@x', name: 'Sam' }],
+    }
+    expect(describeChange(add)).toBe('Adds to your calendar: Dinner, Fri 4 Dec, 19:00 to 21:00, inviting Sam')
+    expect(describeChange(add, true)).toBe(
+      'Added to your calendar: Dinner, Fri 4 Dec, 19:00 to 21:00, invited Sam',
+    )
+    expect(describeChange({ kind: 'cancel', event: 'e', title: 'Dentist', start: '2026-11-19 10:00' })).toBe(
+      'Cancels Dentist, Thu 19 Nov, 10:00',
+    )
+    expect(describeChange({ kind: 'add', title: 'Away', start: '2026-12-04', end: '2026-12-06' })).toBe(
+      'Adds to your calendar: Away, Fri 4 Dec to Sun 6 Dec',
+    )
+  })
+})
+
+describe('making a change', () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const changing = () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: EVENTS })
+    return services()
+  }
+  const sentTo = (calls: ReturnType<typeof services>['calls']) => {
+    const [[url, init]] = calls('https://www.googleapis.com/calendar/v3/calendars/primary/events')
+    return { url, method: init!.method, body: init!.body ? JSON.parse(String(init!.body)) : undefined }
+  }
+
+  it('adds an appointment in the device’s zone, and Google tells whoever is invited', async () => {
+    const { changeCalendar } = await load()
+    const { calls } = changing()
+    const done = await changeCalendar({
+      kind: 'add',
+      title: 'Dinner',
+      start: '2026-12-04T19:00',
+      end: '2026-12-04T21:00',
+      where: 'The Crown',
+      invite: [{ email: 'sam@example.com', name: 'Sam' }],
+    })
+    expect(done).toBe(true)
+    const { url, method, body } = sentTo(calls)
+    expect(method).toBe('POST')
+    expect(new URL(url).searchParams.get('sendUpdates')).toBe('all')
+    expect(body).toEqual({
+      summary: 'Dinner',
+      location: 'The Crown',
+      start: { dateTime: '2026-12-04T19:00:00', timeZone: zone },
+      end: { dateTime: '2026-12-04T21:00:00', timeZone: zone },
+      attendees: [{ email: 'sam@example.com' }],
+    })
+  })
+
+  it('ends a whole day on the day after, as Google counts it', async () => {
+    const { changeCalendar } = await load()
+    const { calls } = changing()
+    await changeCalendar({ kind: 'add', title: 'Away', start: '2026-12-31', end: '2026-12-31' })
+    expect(sentTo(calls).body).toMatchObject({ start: { date: '2026-12-31' }, end: { date: '2027-01-01' } })
+  })
+
+  it('moves an event, and cancels one', async () => {
+    const { changeCalendar } = await load()
+    const { calls } = changing()
+    await changeCalendar({
+      kind: 'move',
+      event: 'ev/1',
+      title: 'Dentist',
+      start: '2026-11-20T11:00',
+      end: '2026-11-20T11:30',
+    })
+    const moved = sentTo(calls)
+    expect(moved.method).toBe('PATCH')
+    expect(new URL(moved.url).pathname).toBe('/calendar/v3/calendars/primary/events/ev%2F1')
+    expect(moved.body).toEqual({
+      start: { dateTime: '2026-11-20T11:00:00', timeZone: zone },
+      end: { dateTime: '2026-11-20T11:30:00', timeZone: zone },
+    })
+
+    const { changeCalendar: again } = await load()
+    const { calls: second } = changing()
+    await again({ kind: 'cancel', event: 'ev1', title: 'Dentist', start: '2026-11-19 10:00' })
+    expect(sentTo(second).method).toBe('DELETE')
+  })
+
+  it('changes nothing where Google was only asked to let it read', async () => {
+    const { changeCalendar } = await load()
+    const { fetcher } = services()
+    expect(
+      await changeCalendar({ kind: 'cancel', event: 'ev1', title: 'Dentist', start: '2026-11-19 10:00' }),
+    ).toBe(false)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('says it failed, with none of the appointment in the console', async () => {
+    const { changeCalendar } = await load()
+    saveCalendarGrant({ refreshToken: 'refresh', scope: EVENTS })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/google-token'
+          ? json({ access_token: 'access', expires_in: 3599, scope: '' })
+          : json({ error: { message: 'Dinner at The Crown' } }, 403),
+      ),
+    )
+    expect(
+      await changeCalendar({
+        kind: 'add',
+        title: 'Dinner',
+        start: '2026-12-04T19:00',
+        end: '2026-12-04T21:00',
+        where: 'The Crown',
+      }),
+    ).toBe(false)
+    const said = warnings.join(' ')
+    expect(said).toContain('calendar/change')
+    expect(said).not.toMatch(/dinner|crown|access|refresh/i)
   })
 })

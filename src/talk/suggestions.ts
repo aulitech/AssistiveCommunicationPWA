@@ -25,6 +25,7 @@
 //     one that offered none. See `loadAnswers`.
 
 import { compose, type Phrase, type Segment } from '../core/phrases'
+import { describeChange, type CalendarChange } from '../listen/calendar'
 
 /** The category its phrases claim, and the word on its tab. */
 export const SUGGEST_CATEGORY = 'Answers'
@@ -72,9 +73,15 @@ function segmentsWithGaps(reply: string): Segment[] {
  * than re-dressing the old ones: the ids reach memoised cells and the mark on
  * the last thing chosen, and both should belong to one question only.
  */
-export function suggestionPhrases(replies: string[], nonce: number): Phrase[] {
+export function suggestionPhrases(
+  replies: string[],
+  nonce: number,
+  /** The appointment each carries, or null — said under its words on its cell. */
+  changes: (CalendarChange | null)[] = [],
+): Phrase[] {
   return replies.map((reply, i) => {
     const segments = segmentsWithGaps(reply)
+    const change = changes[i]
     return {
       id: `answer-${nonce}-${i}`,
       // What it reads as, through the same `compose` the board's own phrases
@@ -85,6 +92,7 @@ export function suggestionPhrases(replies: string[], nonce: number): Phrase[] {
       source: reply,
       segments,
       category: SUGGEST_CATEGORY,
+      ...(change && { detail: describeChange(change) }),
     }
   })
 }

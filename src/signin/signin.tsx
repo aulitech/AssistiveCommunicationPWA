@@ -78,7 +78,7 @@ export function SignInPage({ onSignIn }: { onSignIn: (user: User) => void }) {
         if (!live) return
         signedIn(user)
         if (calendar) {
-          saveCalendarGrant({ refreshToken: calendar.refreshToken })
+          saveCalendarGrant({ refreshToken: calendar.refreshToken, scope: calendar.tokens.scope })
           holdAccessToken(calendar.refreshToken, calendar.tokens)
         }
       },

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { cleanup, fireEvent, act } from '@testing-library/react'
 import { BLANK } from '../../src/core/phrases'
-import { DEFAULT_SETTINGS } from '../../src/core/store'
+import { DEFAULT_SETTINGS, saveCalendarGrant } from '../../src/core/store'
 import { SETTLE_MS } from '../../src/ui/dwell'
 import { scrolledIntoView, spoken, unmeasuredGrid } from '../setup'
 import { $$, $, settle, click, renderApp, message, cells } from './harness'
@@ -695,5 +695,44 @@ describe('aliases', () => {
 
     expect(cellTexts().some(t => t?.includes('call Mum'))).toBe(true)
     expect(storedLists()).toMatchObject({ contacts: ['Mum'], name: ['Ada Lovelace'], 'name.nickname': ['Ada'] })
+  })
+
+  // **Their Google contacts' names into the contact list**, on a dwell: only
+  // names, only those not there already, after what is there.
+  describe('from Google', () => {
+    const button = () =>
+      $$('.panel-btn').find(b => (b.getAttribute('aria-label') ?? '').includes('Google contacts'))
+    const people = (...names: string[]) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          const json = (body: unknown) =>
+            new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+          if (url === '/api/google-token') return json({ access_token: 'access', expires_in: 3599, scope: '' })
+          return json({ connections: names.map(displayName => ({ names: [{ displayName }] })) })
+        }),
+      )
+
+    it('adds the names not there already, and says how many', async () => {
+      saveCalendarGrant({
+        refreshToken: 'refresh',
+        scope: 'openid https://www.googleapis.com/auth/contacts.readonly',
+      })
+      localStorage.setItem('peri_aliases', JSON.stringify({ lists: { contacts: ['Mum'] }, hidden: [] }))
+      people('Sam Smith', 'mum', 'Ada')
+      renderApp()
+      openAliases()
+      click(button())
+      await act(async () => {})
+      expect(storedLists().contacts).toEqual(['Mum', 'Ada', 'Sam Smith'])
+      expect($('.alias-google [role="status"]')?.textContent).toBe('Added 2 names to contacts.')
+    })
+
+    it('is not offered where the contacts were not allowed', () => {
+      saveCalendarGrant({ refreshToken: 'refresh' })
+      renderApp()
+      openAliases()
+      expect(button()).toBeUndefined()
+    })
   })
 })

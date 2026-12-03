@@ -65,6 +65,7 @@ import { useEditor } from './use-editor'
 import { useListen } from './use-listen'
 import { TRANSLATED_CATEGORY, TRANSLATED_FILTER, useTranslated, voiceForTranslated } from './use-translated'
 import { SUGGEST_CATEGORY, SUGGEST_FILTER } from './suggestions'
+import { changeCalendar, describeChange } from '../listen/calendar'
 import { useApologies } from './use-apologies'
 import { useSynchronized } from './use-synchronized'
 import { useNotKeeping } from './use-not-keeping'
@@ -416,7 +417,35 @@ export function TalkScreen({
   // And these two, which reach them from the answers side. Both are stable
   // across a question changing, which is why they are callbacks on the hook
   // rather than anything read off `heard`.
-  const { chose: listenerChose, forgetSuggestion, forgetAnswers } = listener
+  const { chose: listenerChose, takeChanges, forgetSuggestion, forgetAnswers } = listener
+  /**
+   * An answer taken off the board: what the next question is answered
+   * alongside, and — where it carries an appointment — said to, so somebody
+   * knows that saying it will make it.
+   */
+  const choseAnswer = useCallback(
+    (text: string, id: string) => {
+      const change = listenerChose(text, id)
+      if (change) flashToast(`${describeChange(change)} — when you say it`)
+    },
+    [listenerChose, flashToast],
+  )
+  /**
+   * **The appointments on answers being said, made now** — and from nowhere
+   * else: an answer's change is made only by its words being said. Not waited
+   * for: the words go out first, and a line says what Google did.
+   */
+  const makeChanges = useCallback(
+    (words: string) => {
+      for (const change of takeChanges(words))
+        void changeCalendar(change).then(ok =>
+          flashToast(
+            ok ? describeChange(change, true) : `Your calendar could not be changed. ${describeChange(change)}`,
+          ),
+        )
+    },
+    [takeChanges, flashToast],
+  )
 
   /**
    * Today's questions, the answers chosen, and the answers still on the board —
@@ -611,7 +640,7 @@ export function TalkScreen({
         const { text, blankAt } = composeWithBlank(phrase.segments)
         proposeMessage(text, blankAt)
         // The one they took is what the next question is answered alongside.
-        listenerChose(text)
+        choseAnswer(text, phrase.id)
         return
       }
       // Counted here rather than at the speaker, because this is the one place a
@@ -673,7 +702,7 @@ export function TalkScreen({
       showingTranslated,
       showingSuggestions,
       proposeMessage,
-      listenerChose,
+      choseAnswer,
       recordUsed,
       settings,
     ],
@@ -1331,7 +1360,10 @@ export function TalkScreen({
           then: 'say',
           voiceURI,
         })
-      } else speak(plain, settings, { voiceURI, onTranslated: recordTranslated, please: settings.please })
+      } else {
+        speak(plain, settings, { voiceURI, onTranslated: recordTranslated, please: settings.please })
+        makeChanges(words)
+      }
       // Save refuses words Library holds already, so those are only said —
       // and it is that phrase that was said.
       const saved = handleSave()
@@ -1365,7 +1397,9 @@ export function TalkScreen({
       return
     }
     sayMessage(plain)
+    makeChanges(words)
   }, [
+    makeChanges,
     editMode,
     draft.text,
     draft.voice,
@@ -1497,7 +1531,7 @@ export function TalkScreen({
       if (phrase?.category === SUGGEST_CATEGORY) {
         const { text, blankAt } = composeWithBlank(phrase.segments)
         proposeDraft(text, blankAt)
-        listenerChose(text)
+        choseAnswer(text, phrase.id)
         return
       }
       const into = chooseForDraft(phrase, isEmergency, !!phrase && onTab.current(phrase.id))
@@ -1505,7 +1539,7 @@ export function TalkScreen({
       if (into === 'inserted' && phrase && !isEmergency && !record) recordUsed(phrase.id)
       if (into === 'found' && phrase) setPointing({ id: phrase.id, movedTo: null })
     },
-    [chooseForDraft, proposeDraft, listenerChose, recordUsed],
+    [chooseForDraft, proposeDraft, choseAnswer, recordUsed],
   )
   /**
    * **While something is being said, nothing answers but Stop** and the

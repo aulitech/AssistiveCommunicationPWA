@@ -66,7 +66,7 @@ describe('whether it is set up at all', () => {
 describe('asking for answers', () => {
   it('hands back what came, a line an answer', async () => {
     vi.stubGlobal('fetch', replies('Tea please\nCoffee please\nNeither, thank you'))
-    await expect(suggestReply('Do you want tea or coffee?', '')).resolves.toEqual({
+    await expect(suggestReply('Do you want tea or coffee?', '')).resolves.toMatchObject({
       status: 'ok',
       replies: ['Tea please', 'Coffee please', 'Neither, thank you'],
     })
@@ -80,7 +80,7 @@ describe('asking for answers', () => {
   it('takes the numbering, the bullets and the quotation marks off', async () => {
     vi.stubGlobal('fetch', replies('1. Tea please\n2) Coffee please\n- Neither\n• Water\n"Yes please"'))
     const result = await suggestReply('Tea or coffee?', '')
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       status: 'ok',
       replies: ['Tea please', 'Coffee please', 'Neither', 'Water', 'Yes please'],
     })
@@ -89,14 +89,14 @@ describe('asking for answers', () => {
   it('drops the blank lines a list comes with', async () => {
     vi.stubGlobal('fetch', replies('Tea please\n\n   \nCoffee please\n'))
     const result = await suggestReply('Tea or coffee?', '')
-    expect(result).toEqual({ status: 'ok', replies: ['Tea please', 'Coffee please'] })
+    expect(result).toMatchObject({ status: 'ok', replies: ['Tea please', 'Coffee please'] })
   })
 
   // A second cell saying what the first says is a target spent for nothing.
   it('draws the same answer once, whatever case it came in', async () => {
     vi.stubGlobal('fetch', replies('Tea please\ntea please\nCoffee please'))
     const result = await suggestReply('Tea or coffee?', '')
-    expect(result).toEqual({ status: 'ok', replies: ['Tea please', 'Coffee please'] })
+    expect(result).toMatchObject({ status: 'ok', replies: ['Tea please', 'Coffee please'] })
   })
 
   /**
@@ -115,7 +115,7 @@ describe('asking for answers', () => {
   // way — there is nothing else for the board to draw.
   it('hands back one where one is all that came', async () => {
     vi.stubGlobal('fetch', replies('Tea please'))
-    await expect(suggestReply('Do you want tea?', '')).resolves.toEqual({
+    await expect(suggestReply('Do you want tea?', '')).resolves.toMatchObject({
       status: 'ok',
       replies: ['Tea please'],
     })
@@ -229,7 +229,7 @@ describe('asking for answers', () => {
       ),
     )
     const result = await suggestReply('Do you want tea?', '', 'claude-opus-5-5')
-    expect(result).toEqual({ status: 'ok', replies: ['Tea please', 'No thanks'] })
+    expect(result).toMatchObject({ status: 'ok', replies: ['Tea please', 'No thanks'] })
   })
 
   /**
@@ -404,7 +404,7 @@ describe('asking for answers', () => {
           ),
       ),
     )
-    await expect(suggestReply('Who won last night?', '')).resolves.toEqual({
+    await expect(suggestReply('Who won last night?', '')).resolves.toMatchObject({
       status: 'ok',
       replies: ['City won, two one.'],
     })
@@ -453,7 +453,7 @@ describe('asking for answers', () => {
           ),
       ),
     )
-    await expect(suggestReply('Tea or coffee?', '')).resolves.toEqual({
+    await expect(suggestReply('Tea or coffee?', '')).resolves.toMatchObject({
       status: 'ok',
       replies: ['Tea please'],
     })
@@ -642,7 +642,7 @@ describe('a gap where a fact would go', () => {
   it('hands the gap back as it came', async () => {
     vi.stubGlobal('fetch', replies('I took them at ___ this morning'))
     const result = await suggestReply('When did you take them?', '')
-    expect(result).toEqual({ status: 'ok', replies: ['I took them at ___ this morning'] })
+    expect(result).toMatchObject({ status: 'ok', replies: ['I took them at ___ this morning'] })
   })
 })
 
@@ -1030,7 +1030,10 @@ describe('their calendar', () => {
     })
     const result = await suggestReply('When is the dentist?', 'English')
     // "Let me look." was said before the look, and is not an answer.
-    expect(result).toEqual({ status: 'ok', replies: ['Tomorrow at ten', "I've got the dentist at ten tomorrow"] })
+    expect(result).toMatchObject({
+      status: 'ok',
+      replies: ['Tomorrow at ten', "I've got the dentist at ten tomorrow"],
+    })
 
     const [, second] = asked()
     const messages = second.messages as { role: string; content: unknown }[]
@@ -1048,7 +1051,7 @@ describe('their calendar', () => {
       content: [{ type: 'text', text: 'Tomorrow at ten' }],
       stop_reason: 'end_turn',
     })
-    expect(await suggestReply('When is the dentist?', 'English')).toEqual({
+    expect(await suggestReply('When is the dentist?', 'English')).toMatchObject({
       status: 'ok',
       replies: ['Tomorrow at ten'],
     })
@@ -1056,5 +1059,151 @@ describe('their calendar', () => {
     expect(requests).toHaveLength(MAX_LOOKUPS + 1)
     expect(requests.slice(0, -1).every(r => !('tool_choice' in r))).toBe(true)
     expect(requests.at(-1)!.tool_choice).toEqual({ type: 'none' })
+  })
+})
+
+/**
+ * **An appointment on an answer**, and their contacts. Nothing here touches
+ * the calendar — a change is carried on the answer and made only when it is
+ * said — so what is tested is what the model is offered, what comes off the
+ * words, and that a change can name only what the model was shown.
+ */
+describe('appointments and contacts', () => {
+  const ANTHROPIC = 'https://api.anthropic.com/v1/messages'
+  const EVENTS = 'https://www.googleapis.com/auth/calendar.events'
+  const CONTACTS = 'https://www.googleapis.com/auth/contacts.readonly'
+
+  function conversation(...turns: { content: unknown[]; stop_reason: string }[]) {
+    const fetcher = vi.fn(async (url: string, _init?: RequestInit) => {
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (url === ANTHROPIC) return json(turns.shift() ?? turns[turns.length - 1])
+      if (url === '/api/google-token') return json({ access_token: 'access', expires_in: 3599, scope: '' })
+      if (url.startsWith('https://people.googleapis.com'))
+        return json({
+          results: [
+            { person: { names: [{ displayName: 'Sam Smith' }], emailAddresses: [{ value: 'sam@example.com' }] } },
+          ],
+        })
+      return json({
+        items: [
+          {
+            id: 'ev1',
+            summary: 'Dentist',
+            start: { dateTime: '2026-11-19T10:00:00+00:00' },
+            end: { dateTime: '2026-11-19T10:30:00+00:00' },
+          },
+        ],
+      })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    return fetcher
+  }
+  const answer = (text: string) => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn' })
+  const tool = (id: string, name: string, input: Record<string, unknown>) => ({
+    content: [{ type: 'tool_use', id, name, input }],
+    stop_reason: 'tool_use',
+  })
+  const dinner = '{"calendar":"add","title":"Dinner with Sam","start":"2026-12-04T19:00","end":"2026-12-04T21:00"}'
+
+  it('offers the contacts and the change only as far as Google allowed them', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${EVENTS} ${CONTACTS}` })
+    const fetcher = conversation(answer('Yes please'))
+    await suggestReply('Dinner on Friday?', 'English')
+    expect(sent(fetcher).tools.map(t => t.name)).toEqual(['web_search', 'calendar_events', 'find_contacts'])
+    expect(brief(fetcher)).toMatch(/made in their calendar only if they choose that answer and say it/i)
+
+    saveCalendarGrant({ refreshToken: 'refresh' })
+    const reading = conversation(answer('Yes please'))
+    await suggestReply('Dinner on Friday?', 'English')
+    expect(sent(reading).tools.map(t => t.name)).toEqual(['web_search', 'calendar_events'])
+    expect(brief(reading)).not.toMatch(/find_contacts|"calendar":"add"/)
+  })
+
+  it('takes the appointment off the words, and hands it back beside them', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${EVENTS}` })
+    conversation(answer(`Yes, I'd love to come at seven ${dinner}\nNo thank you`))
+    const result = await suggestReply('Dinner on Friday at seven?', 'English')
+    expect(result).toEqual({
+      status: 'ok',
+      replies: ["Yes, I'd love to come at seven", 'No thank you'],
+      changes: [
+        { kind: 'add', title: 'Dinner with Sam', start: '2026-12-04T19:00', end: '2026-12-04T21:00' },
+        null,
+      ],
+    })
+  })
+
+  // A brace is never something anybody says.
+  it('never leaves JSON in the words, whatever it held', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${EVENTS}` })
+    conversation(
+      answer('Yes please {"calendar":"add","title":\nCancel it {"calendar":"cancel","event":"made-up"}'),
+    )
+    const result = await suggestReply('Dinner?', 'English')
+    expect(result).toEqual({ status: 'ok', replies: ['Yes please', 'Cancel it'], changes: [null, null] })
+  })
+
+  it.each([
+    ['the calendar was only allowed to be read', undefined, `Yes please ${dinner}`],
+    ['the answer has a gap in it', `openid ${EVENTS}`, `Yes, at ___ ${dinner}`],
+  ])('carries nothing where %s', async (_, scope, line) => {
+    saveCalendarGrant(scope ? { refreshToken: 'refresh', scope } : { refreshToken: 'refresh' })
+    conversation(answer(line))
+    const result = await suggestReply('Dinner?', 'English')
+    expect(result.status === 'ok' && result.changes).toEqual([null])
+  })
+
+  it('moves an event it read, and invites somebody it looked up', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${EVENTS} ${CONTACTS}` })
+    conversation(
+      {
+        content: [
+          { type: 'tool_use', id: 'a', name: 'calendar_events', input: { from: '2026-11-19', to: '2026-11-19' } },
+          { type: 'tool_use', id: 'b', name: 'find_contacts', input: { name: 'Sam' } },
+        ],
+        stop_reason: 'tool_use',
+      },
+      answer(
+        [
+          'Can we make it eleven? {"calendar":"move","event":"ev1","start":"2026-11-19T11:00","end":"2026-11-19T11:30"}',
+          'Yes, and bring Sam {"calendar":"add","title":"Lunch","start":"2026-11-20T12:00","end":"2026-11-20T13:00","invite":["sam@example.com"]}',
+          'Bring Ann too {"calendar":"add","title":"Lunch","start":"2026-11-20T12:00","end":"2026-11-20T13:00","invite":["ann@example.com"]}',
+        ].join('\n'),
+      ),
+    )
+    const result = await suggestReply('Is the dentist still at ten?', 'English')
+    expect(result.status === 'ok' && result.changes).toEqual([
+      { kind: 'move', event: 'ev1', title: 'Dentist', start: '2026-11-19T11:00', end: '2026-11-19T11:30' },
+      {
+        kind: 'add',
+        title: 'Lunch',
+        start: '2026-11-20T12:00',
+        end: '2026-11-20T13:00',
+        invite: [{ email: 'sam@example.com', name: 'Sam Smith' }],
+      },
+      // Nobody it was shown.
+      null,
+    ])
+  })
+
+  it('refuses a change to an event it was never shown', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${EVENTS}` })
+    const fetcher = conversation(answer('Cancel the dentist {"calendar":"cancel","event":"ev1"}'))
+    const result = await suggestReply('Shall I cancel the dentist?', 'English')
+    expect(result.status === 'ok' && result.changes).toEqual([null])
+    // And nothing was changed on the way: a change is only ever made from Speak.
+    expect(fetcher.mock.calls.every(([url]) => !String(url).startsWith('https://www.googleapis.com'))).toBe(true)
+  })
+
+  it('looks a name up with find_contacts and sends back what it found', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: `openid ${CONTACTS}` })
+    const fetcher = conversation(tool('c', 'find_contacts', { name: 'Sam' }), answer("It's sam@example.com"))
+    await suggestReply("What's Sam's email?", 'English')
+    const requests = fetcher.mock.calls.filter(([url]) => url === ANTHROPIC)
+    const messages = JSON.parse(String(requests[1][1]!.body)).messages as { content: unknown }[]
+    expect(messages.at(-1)!.content).toEqual([
+      { type: 'tool_result', tool_use_id: 'c', content: 'Sam Smith — email sam@example.com' },
+    ])
   })
 })

@@ -77,7 +77,8 @@ const autoLoadScripts = () => {
  * (`prompt=consent`) so each device that signs in is given one of its own.
  */
 describe('Google', () => {
-  const CALENDAR = 'https://www.googleapis.com/auth/calendar.readonly'
+  const CALENDAR = 'https://www.googleapis.com/auth/calendar.events'
+  const CONTACTS = 'https://www.googleapis.com/auth/contacts.readonly'
 
   /** Google sending somebody back, as the page would open on it. */
   const backFromGoogle = (query: string) => window.history.pushState(null, '', `/auth/google?${query}`)
@@ -98,7 +99,7 @@ describe('Google', () => {
     sessionStorage.clear()
   })
 
-  it('goes to Google asking for the calendar, offline and with its consent screen', async () => {
+  it('goes to Google asking for the calendar and the contacts, offline and with its consent screen', async () => {
     const auth = await loadAuth({ VITE_GOOGLE_CLIENT_ID: 'abc' })
     const address = new URL(auth.googleAuthAddress())
     expect(address.origin + address.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
@@ -106,7 +107,7 @@ describe('Google', () => {
     expect(params.get('client_id')).toBe('abc')
     expect(params.get('response_type')).toBe('code')
     expect(params.get('redirect_uri')).toBe(`${window.location.origin}/auth/google`)
-    expect(params.get('scope')!.split(' ')).toEqual(['openid', 'email', 'profile', CALENDAR])
+    expect(params.get('scope')!.split(' ')).toEqual(['openid', 'email', 'profile', CALENDAR, CONTACTS])
     expect(params.get('access_type')).toBe('offline')
     expect(params.get('prompt')).toBe('consent')
     // The round trip's own check, kept in this tab for when it comes back.

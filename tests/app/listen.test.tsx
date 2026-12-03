@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, act } from '@testing-library/react'
 import App from '../../src/App'
-import { loadReplyContext, saveAnswers, saveReplyKey } from '../../src/core/store'
+import { loadReplyContext, saveAnswers, saveCalendarGrant, saveReplyKey } from '../../src/core/store'
 import { SHIPPED_APOLOGIES, WAITING_MS } from '../../src/listen/apology'
 import { PROSE_ICONS } from '../../src/ui/prose-icons'
 import { KEY_NOTICE } from '../../src/talk/use-listen'
@@ -1910,5 +1910,82 @@ describe('the answers last offered, across a reload', () => {
 
     expect(answerTab(), 'the answers outlived the key that paid for them').toBeUndefined()
     expect(localStorage.getItem('peri_answers')).toBeNull()
+  })
+})
+
+/**
+ * **An appointment on an answer, made only by saying it.** The model may put a
+ * change to the calendar on an answer; the cell says what it is, choosing it
+ * says it will be made when it is said, and Speak — and nothing else — makes it.
+ */
+describe('an answer that carries an appointment', () => {
+  const ANTHROPIC = 'https://api.anthropic.com/v1/messages'
+  const EVENTS_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
+  const DINNER =
+    'Yes, I would love to {"calendar":"add","title":"Dinner with Sam","start":"2026-12-04T19:00","end":"2026-12-04T21:00"}'
+
+  /** Anthropic offering the dinner, and Google taking whatever it is asked. */
+  function services() {
+    const fetcher = vi.fn(async (url: string, _init?: RequestInit) => {
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (url === ANTHROPIC) return json({ content: [{ type: 'text', text: `${DINNER}\nNo thank you` }] })
+      if (url === '/api/google-token') return json({ access_token: 'access', expires_in: 3599, scope: '' })
+      return json({ id: 'new' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    return () => fetcher.mock.calls.filter(([url, init]) => url.startsWith(EVENTS_API) && init?.method === 'POST')
+  }
+
+  async function offered() {
+    saveCalendarGrant({ refreshToken: 'refresh', scope: 'openid https://www.googleapis.com/auth/calendar.events' })
+    const added = services()
+    renderApp()
+    heardAndDone('Dinner on Friday at seven?')
+    await act(async () => {})
+    return added
+  }
+  const cell = () => $$('.phrase-cell').find(c => (c.textContent ?? '').startsWith('Yes, I would love to'))!
+  const speak = async () => {
+    // In edit mode, where listening leaves the board, Speak saves as well.
+    click($$('[aria-label]').find(b => /^Speak( and save)?$/.test(b.getAttribute('aria-label') ?? '')))
+    await act(async () => {})
+  }
+
+  it('says on its cell what it would do, and nothing is done by choosing it', async () => {
+    const added = await offered()
+    expect(cell().querySelector('.phrase-cell-text')!.textContent).toBe('Yes, I would love to')
+    expect(cell().querySelector('.phrase-cell-detail')!.textContent).toBe(
+      'Adds to your calendar: Dinner with Sam, Fri 4 Dec, 19:00 to 21:00',
+    )
+    click(cell())
+    expect(messageBox().value, 'the appointment went into the words').toBe('Yes, I would love to')
+    expect($('.toast')?.textContent).toMatch(/^Adds to your calendar: Dinner with Sam.* — when you say it$/)
+    await act(async () => {})
+    expect(added(), 'choosing it changed the calendar').toHaveLength(0)
+  })
+
+  it('is made when it is said, once, and said done', async () => {
+    const added = await offered()
+    click(cell())
+    await speak()
+    expect(spoken.at(-1)).toBe('Yes, I would love to')
+    expect(added()).toHaveLength(1)
+    expect(JSON.parse(String(added()[0][1]!.body))).toMatchObject({ summary: 'Dinner with Sam' })
+    expect($('.toast')?.textContent).toBe('Added to your calendar: Dinner with Sam, Fri 4 Dec, 19:00 to 21:00')
+
+    // Said again, it is said again — and the dinner is not booked twice.
+    act(() => void vi.advanceTimersByTime(1100))
+    await speak()
+    expect(added()).toHaveLength(1)
+  })
+
+  it('is not made once its words are changed', async () => {
+    const added = await offered()
+    click(cell())
+    fireEvent.change(messageBox(), { target: { value: 'Yes, but at eight' } })
+    settle()
+    await speak()
+    expect(added()).toHaveLength(0)
   })
 })

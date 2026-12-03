@@ -135,7 +135,7 @@ export function saveReplyKey(key: string, at = Date.now()) {
   writeKey(storageKey(REPLY_KEY_AT), String(at))
 }
 
-// ── Reading their Google Calendar ─────────────────────────────────────────────
+// ── Their Google Calendar and contacts ────────────────────────────────────────
 // Asked for when somebody signs in with Google, and kept as the refresh token
 // Google gave this device — see `listen/calendar.ts`. **This device's alone**:
 // never in a backup, which is made to be handed to somebody else, and never in a
@@ -145,14 +145,22 @@ export function saveReplyKey(key: string, at = Date.now()) {
 
 export interface CalendarGrant {
   refreshToken: string
+  /**
+   * What Google was told yes to, as it wrote it — the calendar to read, to
+   * change, their contacts — since each can be unticked on its screen. A grant
+   * kept before this was written down was for reading the calendar alone.
+   */
+  scope?: string
 }
 
 /** The grant, or null where the calendar was never allowed or has been disconnected. */
 export function loadCalendarGrant(): CalendarGrant | null {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(storageKey(CALENDAR_KEY)) ?? 'null')
-    const token = raw && typeof raw === 'object' ? (raw as CalendarGrant).refreshToken : undefined
-    return typeof token === 'string' && token ? { refreshToken: token } : null
+    if (!raw || typeof raw !== 'object') return null
+    const { refreshToken, scope } = raw as CalendarGrant
+    if (typeof refreshToken !== 'string' || !refreshToken) return null
+    return typeof scope === 'string' ? { refreshToken, scope } : { refreshToken }
   } catch {
     return null
   }
@@ -160,6 +168,13 @@ export function loadCalendarGrant(): CalendarGrant | null {
 
 /** Keep a grant, or null to forget it. */
 export function saveCalendarGrant(grant: CalendarGrant | null) {
-  if (grant) writeKey(storageKey(CALENDAR_KEY), JSON.stringify({ refreshToken: grant.refreshToken }))
+  if (grant)
+    writeKey(
+      storageKey(CALENDAR_KEY),
+      JSON.stringify({
+        refreshToken: grant.refreshToken,
+        ...(grant.scope !== undefined && { scope: grant.scope }),
+      }),
+    )
   else localStorage.removeItem(storageKey(CALENDAR_KEY))
 }

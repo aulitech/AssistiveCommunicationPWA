@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { linkAccount } from '../voice/elevenlabs'
 import { checkReplyKey } from '../listen/suggest'
-import { canReadCalendar, disconnectCalendar } from '../listen/calendar'
+import { canChangeCalendar, canReadCalendar, canReadContacts, disconnectCalendar } from '../listen/calendar'
 import { hasTranslateKey } from '../translate/client'
 import { needsTranslation } from '../core/translation'
 import type { SyncControl } from '../sync/use-sync'
@@ -898,10 +898,12 @@ function ElevenLabsRow({
  * it again is signing in with Google again.
  */
 function CalendarRow({ google }: { google: boolean }) {
-  const [connected, setConnected] = useState(canReadCalendar)
+  const [connected, setConnected] = useState(() => canReadCalendar() || canReadContacts())
+  // What Google was told yes to, which its screen lets somebody untick piece by piece.
+  const [whole] = useState(() => canChangeCalendar() && canReadContacts())
   return (
     <div className="setting-row eleven-row">
-      <span className="setting-label">Your calendar</span>
+      <span className="setting-label">Your calendar and contacts</span>
       <div className="setting-control eleven-control">
         {connected && (
           <>
@@ -918,10 +920,10 @@ function CalendarRow({ google }: { google: boolean }) {
         )}
         <p className="eleven-note">
           {connected
-            ? "Suggested answers can read your Google Calendar, only when a question is about your plans and only the days and words it needs. What they find goes to Anthropic with the question: each event's title, time and place — never its description or who else is invited. Google gave this device its own access when you signed in; it is never in a backup file and never sent to your other devices. Disconnect takes it back at Google too."
+            ? `Suggested answers can read your Google Calendar and contacts, only when a question needs them and only the days and names it needs. What they find goes to Anthropic with the question: each event's title, time and place, and each person's name, email, phone and birthday — never an event's description or a contact's notes. An answer can carry an appointment to add, move or cancel, inviting your contacts, written under its words; it is made only when you choose that answer and say it. Google gave this device its own access when you signed in; it is never in a backup file and never sent to your other devices. Disconnect takes it back at Google too.${whole ? '' : " Some of this was not allowed on Google's screen: sign out and sign in with Google again to allow it."}`
             : google
-              ? "Suggested answers can read your Google Calendar when a question is about your plans. To let them, sign out, sign in with Google again and say yes to the calendar on Google's screen."
-              : 'Sign in with Google to let suggested answers read your calendar when a question is about your plans.'}
+              ? "Suggested answers can use your Google Calendar and contacts. To let them, sign out, sign in with Google again and say yes to the calendar and contacts on Google's screen."
+              : 'Sign in with Google to let suggested answers use your calendar and contacts.'}
         </p>
       </div>
     </div>
