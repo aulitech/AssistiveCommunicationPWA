@@ -1,5 +1,25 @@
 [
   {
+    "version": "11.11.20",
+    "date": "2026-12-03",
+    "commits": [
+      {
+        "subject": "Suggested answers can read the user's Google Calendar",
+        "body": [
+          {
+            "text": "Google sign-in now asks, on Google's own screen, for read-only access to the calendar as well as who somebody is; it can be unticked there. The model writing suggested answers is given a calendar_events tool and looks up only the days and words a question about their plans needs: each event's when, what and where, never its description or guests. At most two rounds of looking, then it must answer. It may say what is planned, never that it happened, and never mentions the calendar."
+          },
+          {
+            "text": "Google sign-in is a redirect and back to /auth/google rather than a popup — access_type=offline and prompt=consent, so every device gets a refresh token, and a redirect is never blocked however a dwell started it. A new function, netlify/functions/google-token.ts, holds GOOGLE_CLIENT_SECRET to exchange the code and renew access hourly, and keeps nothing; the dev server runs it too. The refresh token is kept on the device only — never in a backup or a snapshot. Settings → Your calendar says whether it is connected and Disconnect takes it back at Google as well. Said in the Settings row, the guide and the privacy policy; README, oauth-setup and listen-mode say what has to be set up."
+          },
+          {
+            "text": "Needs GOOGLE_CLIENT_SECRET in Netlify (Functions scope) and the Calendar API, scope and redirect URIs in the Google console before it is published, or Google sign-in stops working."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.11.19",
     "date": "2026-11-27",
     "commits": [
