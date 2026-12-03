@@ -4,7 +4,7 @@ Peri can offer Google, Apple and Facebook sign-in. **All three are optional.** A
 
 ## What sign-in actually does here
 
-Signing in fetches a name, email and picture to personalise the device. Apple's and Facebook's tokens are discarded straight away. **Google's is the exception**: Google is also asked for read-only access to the person's calendar, for suggested answers, and if they say yes the refresh token Google gives is kept on their device. Turning Google's code into tokens, and renewing them, needs the app's client secret, so one small function does it — `netlify/functions/google-token.ts` — and stores nothing.
+Signing in fetches a name, email and picture to personalise the device. Apple's and Facebook's tokens are discarded straight away. **Google's is the exception**: Google is also asked for the person's calendar events and to read their contacts, for suggested answers, and if they say yes the refresh token Google gives is kept on their device. Turning Google's code into tokens, and renewing them, needs the app's client secret, so one small function does it — `netlify/functions/google-token.ts` — and stores nothing.
 
 That means **sign-in here is not authentication in the security sense** — no server ever verifies the token, so a signed-in user has not proven anything to anyone. Don't build a feature on the assumption that they have. If real accounts are ever needed, that requires a backend that verifies the token, and this document is only the first half of the job.
 
@@ -36,14 +36,14 @@ Deploy previews use a different hostname per PR. Google does not accept wildcard
 
 ## Google
 
-Google sign-in is a redirect to Google and back to `/auth/google`, asking for who somebody is and for read-only access to their calendar (`calendar.readonly`), offline, with Google's consent screen every time — so each device that signs in is given its own refresh token. Google's screen lets the person untick the calendar; that is a sign-in without it.
+Google sign-in is a redirect to Google and back to `/auth/google`, asking for who somebody is, for their calendar's events (`calendar.events`, to read them and to add, move or cancel one when an answer carrying it is said) and to read their contacts (`contacts.readonly`), offline, with Google's consent screen every time — so each device that signs in is given its own refresh token. Google's screen lets the person untick either; what is left is kept as what was granted.
 
 1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and pick the project.
-2. **APIs & Services → Library**: enable the **Google Calendar API**.
+2. **APIs & Services → Library**: enable the **Google Calendar API** and the **People API**.
 3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Data access).
    - User type: **External**.
-   - Scopes: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, and **`.../auth/calendar.readonly`**.
-   - `calendar.readonly` is a **sensitive** scope. While the app is unverified, Google shows a "Google hasn't verified this app" screen at sign-in, and at most 100 accounts can grant it. To lift both, submit the app for **verification**: Google asks for the privacy policy (`/privacy`), a short video of the calendar being used, and a justification. It costs nothing and takes days to weeks. Gmail would be a *restricted* scope, which also needs a paid yearly security assessment; Peri does not ask for it.
+   - Scopes: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, **`.../auth/calendar.events`** and **`.../auth/contacts.readonly`**.
+   - Both are **sensitive** scopes. While the app is unverified, Google shows a "Google hasn't verified this app" screen at sign-in, and at most 100 accounts can grant it. To lift both, submit the app for **verification**: Google asks for the privacy policy (`/privacy`), a short video of the calendar being used, and a justification. It costs nothing and takes days to weeks. Gmail would be a *restricted* scope, which also needs a paid yearly security assessment; Peri does not ask for it.
 4. **APIs & Services → Credentials** → the **Web application** OAuth client.
    - **Authorised JavaScript origins**: `http://localhost:5173` and `https://peri.auli.tech`.
    - **Authorised redirect URIs** — exactly these, with the path:

@@ -29,7 +29,17 @@ import { reportFailure } from '../core/report'
 import { type Phrase } from '../core/phrases'
 import { soleLink, stripMarkdown } from '../core/markdown'
 import { loadReplyKey, readReplyModel, replyModelThinks, type ReplyTurn } from '../core/store'
-import { MAX_DAYS, calendarEvents, canReadCalendar } from './calendar'
+import {
+  MAX_DAYS,
+  calendarEvents,
+  canChangeCalendar,
+  canReadCalendar,
+  canReadContacts,
+  readChange,
+  type CalendarChange,
+  type SeenEvent,
+} from './calendar'
+import { findContacts } from './contacts'
 
 const ENDPOINT = 'https://api.anthropic.com/v1/messages'
 /** Listing the models costs nothing and needs a working key, which makes it the check. */
@@ -135,6 +145,21 @@ const CALENDAR_TOOL = {
 }
 
 /**
+ * **Their own contacts, looked up by name** — see `listen/contacts.ts`. Offered
+ * only where Google was told yes to them at sign-in.
+ */
+const CONTACTS_TOOL = {
+  name: 'find_contacts',
+  description:
+    'People in their own Google contacts whose name matches, each with email addresses, phone numbers and birthday. Use it when the question needs somebody’s number, email or birthday, or somebody to invite to an appointment, and not otherwise.',
+  input_schema: {
+    type: 'object',
+    properties: { name: { type: 'string', description: 'The name, or part of it, to look for.' } },
+    required: ['name'],
+  },
+}
+
+/**
  * **How many rounds of looking at the calendar one answer may take**, and then
  * it must answer: somebody is standing in front of them waiting. The request
  * after the last round offers no tools at all (`tool_choice: none`), so a model
@@ -158,6 +183,29 @@ const CALENDAR_BRIEF = [
   'Never mention the calendar itself or that you looked.',
 ].join(' ')
 
+/** What the model is told about their contacts: the calendar's limits, for people. */
+const CONTACTS_BRIEF = [
+  'You can look people up in their own contacts with find_contacts, when the question needs somebody’s number, email or birthday, or somebody to invite.',
+  'What it gives counts as what you were sent. Never mention the contacts or that you looked.',
+].join(' ')
+
+/**
+ * **An appointment on an answer**, and how it is written: one JSON object at
+ * the end of that answer's line, which `readAnswers` takes off before the words
+ * are drawn. Nothing is done with it here — it is made in their calendar only
+ * if that answer is chosen and said (`changeCalendar`, from Speak) — and what it
+ * names is held to what the model was shown (`readChange`).
+ */
+const CHANGE_BRIEF = [
+  'An answer that agrees to an appointment, or moves or cancels one, may carry that change; it is made in their calendar only if they choose that answer and say it.',
+  'To carry one, end that answer’s line with a single JSON object, after the words:',
+  '{"calendar":"add","title":"…","start":"YYYY-MM-DDTHH:MM","end":"YYYY-MM-DDTHH:MM","where":"…","invite":["email"]} adds one — where and invite may be left out, and a whole day is YYYY-MM-DD for both, its last day as end;',
+  '{"calendar":"move","event":"ID","start":"…","end":"…"} moves one and {"calendar":"cancel","event":"ID"} cancels one, with the id calendar_events gave.',
+  'Invite only people find_contacts gave you, by an email it gave. Where no end was said, give a sensible one.',
+  'Put a change only on an answer whose words say yes to exactly that change, never on one with a gap, and offer answers without a change as well.',
+  'Never write JSON anywhere else, and never mention an id.',
+].join(' ')
+
 /** The weekday, the time and the zone, which "this afternoon" and "on Friday" need. */
 function now(): string {
   const date = new Date()
@@ -169,8 +217,11 @@ function now(): string {
 type Block = { type?: string; text?: unknown; id?: string; name?: string; input?: Record<string, unknown> }
 
 export type SuggestResult =
-  /** The answers as the model wrote them, best first — gaps and all. */
-  | { status: 'ok'; replies: string[] }
+  /**
+   * The answers as the model wrote them, best first — gaps and all — and the
+   * change each carries to the calendar, or null, one for one.
+   */
+  | { status: 'ok'; replies: string[]; changes: (CalendarChange | null)[] }
   /**
    * `refused` where Anthropic turned the key itself away, which no retry will
    * mend: the question box stops taking questions until the key changes.
@@ -203,15 +254,41 @@ const QUOTED = /^["'“”‘’](.*)["'“”‘’]$/
  * compare them against.
  */
 export function readReplies(said: string): string[] {
+  return readAnswers(said).map(answer => answer.text)
+}
+
+/** One answer, and whatever it asked to change in the calendar, unread. */
+interface Answer {
+  text: string
+  change?: unknown
+}
+
+/**
+ * The answers with what each carries: **a JSON object at the end of a line is
+ * an appointment** — see `CHANGE_BRIEF` — and comes off the words whatever it
+ * holds. A brace is never something anybody says, so one the model left
+ * unfinished comes off with the rest of the line after it.
+ */
+function readAnswers(said: string): Answer[] {
   const seen = new Set<string>()
-  const replies: string[] = []
+  const answers: Answer[] = []
   for (const raw of said.split('\n')) {
-    const line = raw.replace(LIST_MARK, '').replace(QUOTED, '$1').replace(/\s+/g, ' ').trim()
+    const brace = raw.indexOf('{')
+    let change: unknown
+    if (brace >= 0) {
+      try {
+        change = JSON.parse(raw.slice(brace).trim())
+      } catch {
+        change = undefined
+      }
+    }
+    const words = brace >= 0 ? raw.slice(0, brace) : raw
+    const line = words.replace(LIST_MARK, '').trim().replace(QUOTED, '$1').replace(/\s+/g, ' ').trim()
     if (!line || seen.has(line.toLowerCase())) continue
     seen.add(line.toLowerCase())
-    replies.push(line)
+    answers.push(change === undefined ? { text: line } : { text: line, change })
   }
-  return replies
+  return answers
 }
 
 /**
@@ -227,13 +304,13 @@ export function readReplies(said: string): string[] {
  * Matched on the words, since that is what the board was sent as: a phrase the
  * model reworded is one it wrote, which is the right side of the line anyway.
  */
-function mixed(replies: string[], board: string[]): string[] {
+function mixed(answers: Answer[], board: string[]): Answer[] {
   const theirs = new Set(board.map(line => line.toLowerCase()))
   let fromBoard = 0
-  const kept: string[] = []
-  for (const reply of replies) {
-    if (theirs.has(reply.toLowerCase()) && ++fromBoard > FROM_BOARD_CAP) continue
-    kept.push(reply)
+  const kept: Answer[] = []
+  for (const answer of answers) {
+    if (theirs.has(answer.text.toLowerCase()) && ++fromBoard > FROM_BOARD_CAP) continue
+    kept.push(answer)
     if (kept.length === MAX_REPLIES) break
   }
   return kept
@@ -456,7 +533,7 @@ export function boardForReply(phrases: Phrase[]): string[] {
  * drawn on an assistive board for somebody to say out loud, is the worst thing
  * this could do.
  */
-function readReply(content: { type?: string; text?: unknown }[]): string[] {
+function readReply(content: { type?: string; text?: unknown }[]): Answer[] {
   let from = 0
   for (let i = 0; i < content.length; i++) {
     if (content[i].type !== 'text') from = i + 1
@@ -468,7 +545,7 @@ function readReply(content: { type?: string; text?: unknown }[]): string[] {
     .join('')
     .trim()
 
-  return readReplies(said)
+  return readAnswers(said)
 }
 
 export async function suggestReply(
@@ -489,6 +566,13 @@ export async function suggestReply(
   const thinks = replyModelThinks(chosen)
 
   const calendar = canReadCalendar()
+  const contacts = canReadContacts()
+  const changes = canChangeCalendar()
+  /** Tools the page answers, as against the search Anthropic runs itself. */
+  const looking = calendar || contacts
+  /** The events and the people the model was shown — all an answer's change may name. */
+  const events = new Map<string, SeenEvent>()
+  const people = new Map<string, string>()
 
   /** One request: the brief, the board and the conversation so far. */
   const ask = (messages: unknown[], last: boolean) =>
@@ -501,7 +585,7 @@ export async function suggestReply(
         // Only where the model thinks: Haiku takes no effort at all and would
         // refuse the request for naming one.
         ...(thinks && { output_config: { effort: 'low' } }),
-        tools: calendar ? [SEARCH_TOOL, CALENDAR_TOOL] : [SEARCH_TOOL],
+        tools: [SEARCH_TOOL, ...(calendar ? [CALENDAR_TOOL] : []), ...(contacts ? [CONTACTS_TOOL] : [])],
         // After the last round of looking, it answers with what it has.
         ...(last && { tool_choice: { type: 'none' } }),
         // **The board is cached.** It is thirteen thousand tokens on a board
@@ -532,6 +616,8 @@ export async function suggestReply(
               `Today is ${today()}.`,
               calendar && now(),
               calendar && CALENDAR_BRIEF,
+              contacts && CONTACTS_BRIEF,
+              changes && CHANGE_BRIEF,
               // The board is in the words it was written in, and a reply in
               // another language has to be allowed to be a phrase off it too.
               language &&
@@ -557,30 +643,48 @@ export async function suggestReply(
 
   try {
     for (let round = 0; ; round++) {
-      const response = await ask(messages, calendar && round === MAX_LOOKUPS)
+      const response = await ask(messages, looking && round === MAX_LOOKUPS)
       if (!response.ok) return fail(describe(response.status), refusesKey(response.status) || undefined)
 
       const body = (await response.json()) as { content?: Block[]; stop_reason?: string }
       const content = body.content ?? []
 
-      // **A look at the calendar**, answered and sent back with the turn that
-      // asked for it — the whole turn, thinking and all, which is what the
-      // model needs to carry on from where it was.
-      const looks = content.filter(block => block.type === 'tool_use' && block.name === CALENDAR_TOOL.name)
-      if (calendar && body.stop_reason === 'tool_use' && looks.length && round < MAX_LOOKUPS) {
+      // **A look at the calendar or the contacts**, answered and sent back with
+      // the turn that asked for it — the whole turn, thinking and all, which is
+      // what the model needs to carry on from where it was.
+      const looks = content.filter(
+        block =>
+          block.type === 'tool_use' &&
+          ((calendar && block.name === CALENDAR_TOOL.name) || (contacts && block.name === CONTACTS_TOOL.name)),
+      )
+      if (looking && body.stop_reason === 'tool_use' && looks.length && round < MAX_LOOKUPS) {
         const results = await Promise.all(
           looks.map(async block => ({
             type: 'tool_result',
             tool_use_id: block.id,
-            content: await calendarEvents(block.input ?? {}),
+            content:
+              block.name === CALENDAR_TOOL.name
+                ? await calendarEvents(block.input ?? {}, events)
+                : await findContacts(block.input ?? {}, people),
           })),
         )
         messages = [...messages, { role: 'assistant', content }, { role: 'user', content: results }]
         continue
       }
 
-      const replies = mixed(readReply(content), board)
-      return replies.length ? { status: 'ok', replies } : fail('The suggestion service sent back nothing')
+      const answers = mixed(readReply(content), board)
+      if (!answers.length) return fail('The suggestion service sent back nothing')
+      return {
+        status: 'ok',
+        replies: answers.map(answer => answer.text),
+        // **Never on an answer with a gap**: what fills it is theirs to say,
+        // and a change made from words nobody has read yet is not one they chose.
+        changes: answers.map(answer =>
+          changes && answer.change !== undefined && !/_{2,}/.test(answer.text)
+            ? readChange(answer.change, events, people)
+            : null,
+        ),
+      }
     }
   } catch {
     return fail('Could not reach the suggestion service')

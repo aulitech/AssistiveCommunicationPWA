@@ -19,7 +19,12 @@ import { aliasNames, aliasWords, tableAliases, type AliasStore, type Aliases } f
 import { moveInOrder, loadAliasSort, saveAliasSort } from '../core/store'
 import { CustomOrderIcon, EditIcon, PlusIcon, RemoveIcon, ReorderIcon, SortAlphaIcon, UndoIcon } from '../ui/icons'
 import { cx, dwellVar } from '../ui/style'
-import { DwellInput, ScrollPane } from '../ui/controls'
+import { DwellInput, PanelButton, ScrollPane } from '../ui/controls'
+import { canReadContacts } from '../listen/calendar'
+import { contactNames } from '../listen/contacts'
+
+/** The list `{contact}` phrases choose from, which their Google contacts can fill. */
+const CONTACTS_LIST = 'contacts'
 
 /**
  * One word in a list. A chip is one of three things and never two at once:
@@ -323,6 +328,40 @@ export function AliasesPanel({
   )
 
   /**
+   * **Their Google contacts' names into the contact list**, on a dwell and not
+   * otherwise: only names, only those not there already, after what is there —
+   * and the list shown again if it had been taken away. Taking a name off again
+   * is the list's own edit, as for any word.
+   */
+  const [readsContacts] = useState(canReadContacts)
+  const [importing, setImporting] = useState(false)
+  const [imported, setImported] = useState('')
+  const importContacts = useCallback(async () => {
+    if (importing) return
+    setImporting(true)
+    setImported('')
+    const result = await contactNames()
+    setImporting(false)
+    if (!result.ok) {
+      setImported(result.error)
+      return
+    }
+    const had = wordsOf(CONTACTS_LIST)
+    const known = new Set(had.map(word => word.toLowerCase()))
+    const added = result.names.filter(name => !known.has(name.toLowerCase()))
+    if (added.length)
+      onChange({
+        lists: { ...lists, [CONTACTS_LIST]: [...had, ...added] },
+        hidden: hidden.filter(h => h !== CONTACTS_LIST),
+      })
+    setImported(
+      added.length
+        ? `Added ${added.length} ${added.length === 1 ? 'name' : 'names'} to ${CONTACTS_LIST}.`
+        : `Every name in your Google contacts is in ${CONTACTS_LIST} already.`,
+    )
+  }, [importing, wordsOf, lists, hidden, onChange])
+
+  /**
    * A new list, named for them and left ready to be renamed.
    *
    * The `+` cannot ask for a name — it is one dwell, and naming is a keyboard
@@ -456,6 +495,22 @@ export function AliasesPanel({
             <UndoIcon />
           </ListTool>
         </div>
+
+        {readsContacts && (
+          <div className="alias-google">
+            <PanelButton
+              kind="plain"
+              label={importing ? 'Reading your Google contacts…' : 'Add names from your Google contacts'}
+              disabled={importing}
+              onActivate={() => void importContacts()}
+            />
+            {imported && (
+              <p className="eleven-note" role="status">
+                {imported}
+              </p>
+            )}
+          </div>
+        )}
 
         {names.map(name => (
           <AliasList

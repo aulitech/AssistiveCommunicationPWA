@@ -78,6 +78,12 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* Their Google contacts' names into the contact list, under the panel's tools. */
+.alias-google {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
 /* A field and a delete, in place of the heading that opens the list. */
 .alias-list-head.is-editing {
   cursor: default;

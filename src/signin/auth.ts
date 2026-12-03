@@ -6,13 +6,14 @@
 //
 // Scope note: nothing here authenticates anyone to a server — it personalises
 // this device with a name, email and picture. Do not treat a signed-in user as
-// having proven anything. **The one token kept is Google's for the calendar**,
-// asked for at sign-in so suggested answers can read it: a refresh token kept on
+// having proven anything. **The one token kept is Google's for the calendar and
+// the contacts**, asked for at sign-in so suggested answers can use them: a
+// refresh token kept on
 // this device, renewed through `/api/google-token` — see `listen/calendar.ts`.
 // Every other token is discarded once the profile is read.
 
 import { writeKey } from '../core/store'
-import { CALENDAR_SCOPE, grantsCalendar, googleTokens, type GoogleTokens } from '../listen/calendar'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, grantsGoogle, googleTokens, type GoogleTokens } from '../listen/calendar'
 
 export interface OAuthUser {
   name: string
@@ -107,8 +108,9 @@ function loadScript(src: string, id: string): Promise<void> {
 
 // ── Google ────────────────────────────────────────────────────────────────────
 // **A redirect to Google and back, rather than a popup.** Google is asked at
-// sign-in for read-only access to the calendar as well as who somebody is, so
-// suggested answers can look up their plans — see `listen/calendar.ts`. Keeping
+// sign-in for the calendar's events and for reading their contacts, as well as
+// who somebody is, so suggested answers can look up their plans and the people
+// in them, and carry an appointment — see `listen/calendar.ts`. Keeping
 // that access past the hour a page is given needs a refresh token, and Google
 // issues one only through this flow (`access_type=offline`), with the consent
 // screen each time (`prompt=consent`), so every device that signs in is given
@@ -118,7 +120,7 @@ function loadScript(src: string, id: string): Promise<void> {
 // The code Google sends back is exchanged by `/api/google-token`, which holds
 // the app's secret; the person's own name, email and picture are then read with
 // the access token, as before. Google's screen lets somebody untick the
-// calendar, and that is a sign-in without it.
+// calendar or the contacts, and what is left is kept as what was granted.
 
 /** Where Google sends somebody back — registered with the client as a redirect URI. */
 export const GOOGLE_RETURN = '/auth/google'
@@ -136,7 +138,7 @@ export async function signInWithGoogle(): Promise<OAuthUser> {
 
 /**
  * Where signing in with Google goes: Google's own screen, asking for who
- * somebody is and for read-only access to their calendar, with a fresh check
+ * somebody is, for their calendar's events and for reading their contacts, with a fresh check
  * for the round trip kept in this tab.
  */
 export function googleAuthAddress(): string {
@@ -151,7 +153,7 @@ export function googleAuthAddress(): string {
     client_id: id,
     redirect_uri: returnAddress(),
     response_type: 'code',
-    scope: `openid email profile ${CALENDAR_SCOPE}`,
+    scope: `openid email profile ${CALENDAR_SCOPE} ${CONTACTS_SCOPE}`,
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
@@ -165,7 +167,7 @@ export const isGoogleReturn = () => window.location.pathname === GOOGLE_RETURN
 
 export interface GoogleSignIn {
   user: OAuthUser
-  /** Read-only access to the calendar, where Google was told yes to it. */
+  /** Access to the calendar or the contacts, where Google was told yes to either. */
   calendar: { refreshToken: string; tokens: GoogleTokens } | null
 }
 
@@ -227,7 +229,7 @@ async function finish(): Promise<GoogleSignIn> {
       avatar: claims.picture,
     },
     calendar:
-      tokens.refresh_token && grantsCalendar(tokens.scope) ? { refreshToken: tokens.refresh_token, tokens } : null,
+      tokens.refresh_token && grantsGoogle(tokens.scope) ? { refreshToken: tokens.refresh_token, tokens } : null,
   }
 }
 

@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { canListen, listen } from '../listen/recognition'
 import { WAITING_MS } from '../listen/apology'
 import { boardForReply, suggestReply } from '../listen/suggest'
+import { type CalendarChange } from '../listen/calendar'
 import {
   addReplyTurn,
   loadAnswers,
@@ -164,6 +165,19 @@ export function useListen({
   )
   /** When the answers on the board arrived, which is what their day is counted from. */
   const answeredAtRef = useRef(restored?.at ?? 0)
+  /**
+   * **The appointment each answer carries**, by its id — see `CHANGE_BRIEF` in
+   * `listen/suggest.ts`. Only with the answers they came with: answers read back
+   * after Peri is reopened are words alone, an appointment offered yesterday
+   * being one nobody should be able to make by accident today.
+   */
+  const changesRef = useRef(new Map<string, CalendarChange>())
+  /**
+   * The appointments on answers that were chosen, against the words they were
+   * chosen as — made when those words are said (`takeChanges`), and not
+   * before. A ref, for the reason `askedForRef` is one.
+   */
+  const pendingRef = useRef<{ words: string; change: CalendarChange }[]>([])
 
   /** The way to stop whatever is listening now, or null when nothing is. */
   const stopRef = useRef<(() => void) | null>(null)
@@ -251,7 +265,11 @@ export function useListen({
       // has to be written down against the question they answered.
       askedForRef.current = asked
       answeredAtRef.current = Date.now()
-      setSuggestions(suggestionPhrases(result.replies, mine))
+      const offered = suggestionPhrases(result.replies, mine, result.changes)
+      changesRef.current = new Map(
+        offered.flatMap((phrase, i) => (result.changes[i] ? [[phrase.id, result.changes[i]] as const] : [])),
+      )
+      setSuggestions(offered)
     },
     [language, replyModel, phrases, replyKey, stopListening, onWaiting],
   )
@@ -266,10 +284,28 @@ export function useListen({
    * the old single reply was written down whether or not anybody said it, so a
    * conversation could carry on from words nobody had spoken.
    */
-  const chose = useCallback((said: string) => {
+  const chose = useCallback((said: string, id?: string): CalendarChange | undefined => {
     // Read back rather than closed over, for the reason the sent list is: two
     // can land without a render in between.
     saveReplyContext(addReplyTurn(loadReplyContext(), askedForRef.current, said))
+    const change = id === undefined ? undefined : changesRef.current.get(id)
+    if (change)
+      pendingRef.current = [...pendingRef.current.filter(p => p.change !== change), { words: said, change }]
+    return change
+  }, [])
+
+  /**
+   * **The appointments to make now these words are being said**: each on an
+   * answer that was chosen and is still in them as it was chosen. Taken, so
+   * saying it again makes nothing twice; an answer reworded before it was said
+   * is not the answer that carried the change, and makes nothing at all.
+   */
+  const takeChanges = useCallback((words: string): CalendarChange[] => {
+    const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
+    const said = flat(words)
+    const due = pendingRef.current.filter(p => said.includes(flat(p.words)))
+    pendingRef.current = pendingRef.current.filter(p => !due.includes(p))
+    return due.map(p => p.change)
   }, [])
 
   /** One answer taken off the board in edit mode, where the bin forgets it. */
@@ -278,7 +314,11 @@ export function useListen({
   }, [])
 
   /** All of them, with the rest of the day's conversation — see `forgetReplyContext`. */
-  const forgetAnswers = useCallback(() => setSuggestions(NONE), [])
+  const forgetAnswers = useCallback(() => {
+    changesRef.current = new Map()
+    pendingRef.current = []
+    setSuggestions(NONE)
+  }, [])
 
   // Written down whenever they change — arriving, one binned, all forgotten —
   // as the words they were written in, against the question they answered.
@@ -495,6 +535,7 @@ export function useListen({
      */
     suggestions: heard.asking ? NONE : suggestions,
     chose,
+    takeChanges,
     forgetSuggestion,
     forgetAnswers,
     toggle,
