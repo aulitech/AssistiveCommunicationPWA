@@ -24,6 +24,11 @@ export const ELEVENLABS_AT = 'peri_elevenlabs_at'
 export const REPLY_KEY = 'peri_reply'
 // When the key above was last given or taken away — see `loadReplyKeyAt`.
 export const REPLY_KEY_AT = 'peri_reply_at'
+/**
+ * Google's refresh token for reading the user's calendar — this device's alone,
+ * never in a backup and never in a snapshot. See `loadCalendarGrant`.
+ */
+export const CALENDAR_KEY = 'peri_google_calendar'
 export const REPLY_CONTEXT_KEY = 'peri_reply_context'
 export const ANSWERS_KEY = 'peri_answers'
 export const APOLOGIES_KEY = 'peri_apologies'
@@ -64,6 +69,7 @@ export const RESETTABLE_KEYS = [
   ELEVENLABS_AT,
   REPLY_KEY,
   REPLY_KEY_AT,
+  CALENDAR_KEY,
   REPLY_CONTEXT_KEY,
   ANSWERS_KEY,
   APOLOGIES_KEY,

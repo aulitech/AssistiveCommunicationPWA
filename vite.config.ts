@@ -5,6 +5,7 @@
 // overwritten anything added to it; nothing regenerates it now.
 
 import { defineConfig } from 'vitest/config'
+import { loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
@@ -20,8 +21,43 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
   version: string
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+/**
+ * **`/api/google-token` on the development server**, which runs no functions:
+ * Google sign-in hands back a code that only the function can exchange, so
+ * without this nobody could sign in with Google on `pnpm dev`. It runs the
+ * function itself, with `GOOGLE_CLIENT_SECRET` read from `.env.local` — never a
+ * `VITE_` name, which would put the secret in the bundle.
+ */
+function googleTokenOnDevServer(mode: string): Plugin {
+  return {
+    name: 'peri-google-token',
+    apply: 'serve',
+    configureServer(server) {
+      const env = loadEnv(mode, process.cwd(), '')
+      for (const name of ['GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID', 'VITE_GOOGLE_CLIENT_ID'])
+        if (env[name] && !process.env[name]) process.env[name] = env[name]
+      server.middlewares.use('/api/google-token', async (req, res) => {
+        const chunks: Buffer[] = []
+        for await (const chunk of req) chunks.push(chunk as Buffer)
+        const { default: handler } = (await server.ssrLoadModule('/netlify/functions/google-token.ts')) as {
+          default: (r: Request) => Promise<Response>
+        }
+        const answer = await handler(
+          new Request('http://localhost/api/google-token', {
+            method: req.method,
+            ...(req.method === 'POST' ? { body: Buffer.concat(chunks) } : {}),
+          }),
+        )
+        res.statusCode = answer.status
+        answer.headers.forEach((value, name) => res.setHeader(name, value))
+        res.end(await answer.text())
+      })
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), googleTokenOnDevServer(mode)],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -56,4 +92,4 @@ export default defineConfig({
       VITE_FACEBOOK_APP_ID: '',
     },
   },
-})
+}))

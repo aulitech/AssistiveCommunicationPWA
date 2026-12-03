@@ -29,6 +29,7 @@ import { reportFailure } from '../core/report'
 import { type Phrase } from '../core/phrases'
 import { soleLink, stripMarkdown } from '../core/markdown'
 import { loadReplyKey, readReplyModel, replyModelThinks, type ReplyTurn } from '../core/store'
+import { MAX_DAYS, calendarEvents, canReadCalendar } from './calendar'
 
 const ENDPOINT = 'https://api.anthropic.com/v1/messages'
 /** Listing the models costs nothing and needs a working key, which makes it the check. */
@@ -109,6 +110,63 @@ const FROM_BOARD_CAP = Math.ceil(MAX_REPLIES / 3)
  * the privacy policy all say so.
  */
 const SEARCH_TOOL = { type: 'web_search_20250305', name: 'web_search', max_uses: 1 }
+
+/**
+ * **Their own calendar, looked at only when the question needs it** — see
+ * `listen/calendar.ts`. Offered only where Google was told yes to it at sign-in.
+ * The model asks for the days and the words; what comes back is each event's
+ * when, what and where, and nothing else.
+ */
+const CALENDAR_TOOL = {
+  name: 'calendar_events',
+  description: `The events in their own Google Calendar from one day to another, earliest first, each with when, what and where. Use it when the question is about their plans, appointments, visits or what is coming up, and not otherwise. At most ${MAX_DAYS} days at a time.`,
+  input_schema: {
+    type: 'object',
+    properties: {
+      from: { type: 'string', description: 'The first day, written YYYY-MM-DD.' },
+      to: { type: 'string', description: 'The last day, written YYYY-MM-DD — the same as from for a single day.' },
+      search: {
+        type: 'string',
+        description: 'Words to look for in an event, such as a name or "dentist". Leave it out to see everything.',
+      },
+    },
+    required: ['from', 'to'],
+  },
+}
+
+/**
+ * **How many rounds of looking at the calendar one answer may take**, and then
+ * it must answer: somebody is standing in front of them waiting. The request
+ * after the last round offers no tools at all (`tool_choice: none`), so a model
+ * that would go on looking is made to write the answers with what it has.
+ */
+export const MAX_LOOKUPS = 2
+
+/**
+ * What the model is told about the calendar, and it is mostly a limit.
+ *
+ * **What was planned, never what happened.** The calendar is the one thing about
+ * them the model is sent, so it is named as what the rule in `BRIEF` lets it
+ * state — and only for what it is: "I've got the dentist at ten" is in it; "I
+ * went to the dentist" is not, however the entry reads, and nor is how they felt
+ * about it.
+ */
+const CALENDAR_BRIEF = [
+  'You can read their own Google Calendar with calendar_events.',
+  'Look when the question is about their plans, appointments, visits or what is coming up, and not otherwise.',
+  'What it holds counts as what you were sent, for the rule about them — but only as what was planned: you may say what is in it as planned, never that it took place, and never how they felt about it.',
+  'Never mention the calendar itself or that you looked.',
+].join(' ')
+
+/** The weekday, the time and the zone, which "this afternoon" and "on Friday" need. */
+function now(): string {
+  const date = new Date()
+  const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' })
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return `It is ${weekday}, ${time}, in the ${Intl.DateTimeFormat().resolvedOptions().timeZone} time zone.`
+}
+
+type Block = { type?: string; text?: unknown; id?: string; name?: string; input?: Record<string, unknown> }
 
 export type SuggestResult =
   /** The answers as the model wrote them, best first — gaps and all. */
@@ -430,8 +488,11 @@ export async function suggestReply(
   const chosen = readReplyModel(model)
   const thinks = replyModelThinks(chosen)
 
-  try {
-    const response = await fetch(ENDPOINT, {
+  const calendar = canReadCalendar()
+
+  /** One request: the brief, the board and the conversation so far. */
+  const ask = (messages: unknown[], last: boolean) =>
+    fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headersFor(key) },
       body: JSON.stringify({
@@ -440,7 +501,9 @@ export async function suggestReply(
         // Only where the model thinks: Haiku takes no effort at all and would
         // refuse the request for naming one.
         ...(thinks && { output_config: { effort: 'low' } }),
-        tools: [SEARCH_TOOL],
+        tools: calendar ? [SEARCH_TOOL, CALENDAR_TOOL] : [SEARCH_TOOL],
+        // After the last round of looking, it answers with what it has.
+        ...(last && { tool_choice: { type: 'none' } }),
         // **The board is cached.** It is thirteen thousand tokens on a board
         // nobody has added to, and the same from one question to the next, so
         // it carries the one mark and nothing that changes between questions
@@ -467,6 +530,8 @@ export async function suggestReply(
             type: 'text',
             text: [
               `Today is ${today()}.`,
+              calendar && now(),
+              calendar && CALENDAR_BRIEF,
               // The board is in the words it was written in, and a reply in
               // another language has to be allowed to be a phrase off it too.
               language &&
@@ -476,22 +541,47 @@ export async function suggestReply(
               .join(' '),
           },
         ],
-        messages: [
-          // Each exchange as the two turns it was, so the model reads the
-          // conversation rather than a question with a summary bolted to it.
-          ...context.flatMap(turn => [
-            { role: 'user', content: `Someone just asked me: ${turn.question}` },
-            { role: 'assistant', content: turn.reply },
-          ]),
-          { role: 'user', content: `Someone just asked me: ${asked}` },
-        ],
+        messages,
       }),
     })
-    if (!response.ok) return fail(describe(response.status), refusesKey(response.status) || undefined)
 
-    const body = (await response.json()) as { content?: { type?: string; text?: unknown }[] }
-    const replies = mixed(readReply(body.content ?? []), board)
-    return replies.length ? { status: 'ok', replies } : fail('The suggestion service sent back nothing')
+  // Each exchange as the two turns it was, so the model reads the
+  // conversation rather than a question with a summary bolted to it.
+  let messages: unknown[] = [
+    ...context.flatMap(turn => [
+      { role: 'user', content: `Someone just asked me: ${turn.question}` },
+      { role: 'assistant', content: turn.reply },
+    ]),
+    { role: 'user', content: `Someone just asked me: ${asked}` },
+  ]
+
+  try {
+    for (let round = 0; ; round++) {
+      const response = await ask(messages, calendar && round === MAX_LOOKUPS)
+      if (!response.ok) return fail(describe(response.status), refusesKey(response.status) || undefined)
+
+      const body = (await response.json()) as { content?: Block[]; stop_reason?: string }
+      const content = body.content ?? []
+
+      // **A look at the calendar**, answered and sent back with the turn that
+      // asked for it — the whole turn, thinking and all, which is what the
+      // model needs to carry on from where it was.
+      const looks = content.filter(block => block.type === 'tool_use' && block.name === CALENDAR_TOOL.name)
+      if (calendar && body.stop_reason === 'tool_use' && looks.length && round < MAX_LOOKUPS) {
+        const results = await Promise.all(
+          looks.map(async block => ({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            content: await calendarEvents(block.input ?? {}),
+          })),
+        )
+        messages = [...messages, { role: 'assistant', content }, { role: 'user', content: results }]
+        continue
+      }
+
+      const replies = mixed(readReply(content), board)
+      return replies.length ? { status: 'ok', replies } : fail('The suggestion service sent back nothing')
+    }
   } catch {
     return fail('Could not reach the suggestion service')
   }

@@ -282,6 +282,7 @@ export function TopPanel({
                 onPictureChange={onPictureChange}
                 onForgetConversation={onForgetConversation}
                 onOpenIntroduction={onOpenIntroduction}
+                signedInWithGoogle={user.provider === 'google'}
               />
             )}
             {view === 'aliases' && <AliasesPanel aliases={aliases} onChange={onAliasesChange} />}

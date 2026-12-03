@@ -16,7 +16,7 @@ import { deriveSyncKeys, open, seal } from '../../src/core/crypto'
 import { getClip, putClip } from '../../src/sync/audio'
 import { SYNC_FORMAT, SYNC_VERSION, parseSnapshot, type Envelope, type SyncPayload } from '../../src/core/sync'
 import type { Backup } from '../../src/core/backup'
-import type { ElevenLabsAccount } from '../../src/core/store'
+import { saveCalendarGrant, type ElevenLabsAccount } from '../../src/core/store'
 
 const blobs = new Map<string, unknown>()
 
@@ -359,6 +359,21 @@ describe('a second device joining', () => {
     // Nothing arrived, and — the part that matters — nothing was overwritten.
     expect(says((await boardOnServer())?.backup)).toEqual(['from the tablet'])
     expect(says((await boardOnServer('the cat sat dowm'))?.backup)).toEqual(['from the phone'])
+  })
+})
+
+/**
+ * **The calendar stays on the device it was given to.** Google gives every
+ * device that signs in its own access, so a snapshot has nothing to carry — and
+ * a token that reads somebody's diary is one fewer copy the better, sealed or not.
+ */
+describe('the calendar', () => {
+  it('is never in what synchronizing sends', async () => {
+    saveCalendarGrant({ refreshToken: 'calendar-refresh-token' })
+    show({ start: 'from the tablet' })
+    act(() => control.enable(PASSPHRASE))
+    await waitFor(() => expect(control.status).toBe('synced'))
+    expect(JSON.stringify(await boardOnServer())).not.toContain('calendar-refresh-token')
   })
 })
 

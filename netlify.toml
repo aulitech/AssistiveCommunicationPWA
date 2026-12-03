@@ -32,6 +32,13 @@
   to = "/.netlify/functions/sync"
   status = 200
 
+# Google's tokens for reading the user's calendar — `netlify/functions/google-
+# token.ts`. Above the catch-all for the same reason.
+[[redirects]]
+  from = "/api/google-token"
+  to = "/.netlify/functions/google-token"
+  status = 200
+
 # Single-page app: there is no router, but a deep link should still land on the
 # app rather than a 404. Netlify serves real files first, so this only catches
 # paths that do not exist on disk.

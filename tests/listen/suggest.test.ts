@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { boardForReply, checkReplyKey, hasReplyKey, suggestReply } from '../../src/listen/suggest'
-import { DEFAULT_REPLY_MODEL, saveReplyKey } from '../../src/core/store'
+import { MAX_LOOKUPS, boardForReply, checkReplyKey, hasReplyKey, suggestReply } from '../../src/listen/suggest'
+import { DEFAULT_REPLY_MODEL, saveCalendarGrant, saveReplyKey } from '../../src/core/store'
 import { makePhrase } from '../../src/core/phrases'
 import { warnings } from '../setup'
 
@@ -34,7 +34,7 @@ const sent = (fetcher: ReturnType<typeof vi.fn>) =>
     max_tokens: number
     output_config?: { effort?: string }
     system: SystemBlock[]
-    tools: { type: string; name: string; max_uses: number }[]
+    tools: { type?: string; name: string; max_uses?: number }[]
     messages: { role: string; content: string }[]
   }
 
@@ -957,5 +957,104 @@ describe('checking a key', () => {
     await checkReplyKey(KEY)
     expect(warnings.length, 'a refusal went unsaid').toBeGreaterThan(0)
     expect(warnings.join(' ')).not.toContain(KEY)
+  })
+})
+
+/**
+ * **Their calendar, as a tool the model asks for** — offered only where Google
+ * was told yes to it at sign-in, looked at for the days the model names, and
+ * then it must answer: somebody is waiting.
+ */
+describe('their calendar', () => {
+  const ANTHROPIC = 'https://api.anthropic.com/v1/messages'
+
+  /** Anthropic answering each request with the next turn, and Google with the dentist. */
+  function conversation(...turns: { content: unknown[]; stop_reason: string }[]) {
+    const fetcher = vi.fn(async (url: string, _init?: RequestInit) => {
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (url === ANTHROPIC) return json(turns.shift() ?? turns[turns.length - 1])
+      if (url === '/api/google-token') return json({ access_token: 'access', expires_in: 3599, scope: '' })
+      return json({
+        items: [
+          {
+            summary: 'Dentist',
+            start: { dateTime: '2026-11-19T10:00:00+00:00' },
+            end: { dateTime: '2026-11-19T10:30:00+00:00' },
+          },
+        ],
+      })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const asked = () =>
+      fetcher.mock.calls
+        .filter(([url]) => url === ANTHROPIC)
+        .map(([, init]) => JSON.parse(String(init!.body)) as Record<string, unknown> & { messages: unknown[] })
+    return { fetcher, asked }
+  }
+
+  const look = (id: string) => ({
+    type: 'tool_use',
+    id,
+    name: 'calendar_events',
+    input: { from: '2026-11-19', to: '2026-11-19', search: 'dentist' },
+  })
+
+  it('is not offered without a grant, and nothing about it is said', async () => {
+    const fetcher = replies('Tea please')
+    vi.stubGlobal('fetch', fetcher)
+    await suggestReply('When is the dentist?', 'English')
+    expect(sent(fetcher).tools.map(t => t.name)).toEqual(['web_search'])
+    expect(brief(fetcher)).not.toMatch(/calendar/i)
+  })
+
+  it('is offered with a grant, as what was planned and never what happened', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh' })
+    const fetcher = replies('Tomorrow at ten')
+    vi.stubGlobal('fetch', fetcher)
+    await suggestReply('When is the dentist?', 'English')
+    expect(sent(fetcher).tools.map(t => t.name)).toEqual(['web_search', 'calendar_events'])
+    const told = brief(fetcher)
+    expect(told).toMatch(/only as what was planned/i)
+    expect(told).toMatch(/never that it took place/i)
+    // "This afternoon" and "on Friday" need the weekday, the time and the zone.
+    expect(told).toMatch(/It is \w+day, \d\d:\d\d, in the .+ time zone\./)
+  })
+
+  it('answers a look and sends it back with the turn that asked', async () => {
+    saveCalendarGrant({ refreshToken: 'refresh' })
+    const asking = { content: [{ type: 'text', text: 'Let me look.' }, look('look-1')], stop_reason: 'tool_use' }
+    const { asked } = conversation(asking, {
+      content: [{ type: 'text', text: "Tomorrow at ten\nI've got the dentist at ten tomorrow" }],
+      stop_reason: 'end_turn',
+    })
+    const result = await suggestReply('When is the dentist?', 'English')
+    // "Let me look." was said before the look, and is not an answer.
+    expect(result).toEqual({ status: 'ok', replies: ['Tomorrow at ten', "I've got the dentist at ten tomorrow"] })
+
+    const [, second] = asked()
+    const messages = second.messages as { role: string; content: unknown }[]
+    expect(messages.at(-2)).toEqual({ role: 'assistant', content: asking.content })
+    expect(messages.at(-1)).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'look-1', content: '2026-11-19 10:00 to 10:30: Dentist' }],
+    })
+  })
+
+  it(`looks ${MAX_LOOKUPS} times at the outside, and then must answer`, async () => {
+    saveCalendarGrant({ refreshToken: 'refresh' })
+    const looking = { content: [look('again')], stop_reason: 'tool_use' }
+    const { asked } = conversation(looking, looking, {
+      content: [{ type: 'text', text: 'Tomorrow at ten' }],
+      stop_reason: 'end_turn',
+    })
+    expect(await suggestReply('When is the dentist?', 'English')).toEqual({
+      status: 'ok',
+      replies: ['Tomorrow at ten'],
+    })
+    const requests = asked()
+    expect(requests).toHaveLength(MAX_LOOKUPS + 1)
+    expect(requests.slice(0, -1).every(r => !('tool_choice' in r))).toBe(true)
+    expect(requests.at(-1)!.tool_choice).toEqual({ type: 'none' })
   })
 })

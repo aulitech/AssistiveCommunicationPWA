@@ -1,7 +1,7 @@
 // Part of `core/store.ts` — see there for what the store is, and AGENTS.md for
 // the rules each part keeps.
 
-import { ELEVENLABS_AT, ELEVENLABS_KEY, REPLY_KEY, REPLY_KEY_AT, writeKey } from './keys'
+import { CALENDAR_KEY, ELEVENLABS_AT, ELEVENLABS_KEY, REPLY_KEY, REPLY_KEY_AT, writeKey } from './keys'
 import { storageKey } from './owner'
 
 // ── A linked ElevenLabs account ───────────────────────────────────────────────
@@ -133,4 +133,33 @@ export function saveReplyKey(key: string, at = Date.now()) {
   if (trimmed) writeKey(storageKey(REPLY_KEY), trimmed)
   else localStorage.removeItem(storageKey(REPLY_KEY))
   writeKey(storageKey(REPLY_KEY_AT), String(at))
+}
+
+// ── Reading their Google Calendar ─────────────────────────────────────────────
+// Asked for when somebody signs in with Google, and kept as the refresh token
+// Google gave this device — see `listen/calendar.ts`. **This device's alone**:
+// never in a backup, which is made to be handed to somebody else, and never in a
+// snapshot either, unlike the two keys above — each device that signs in is
+// given its own, so there is nothing for one to carry to another, and a token
+// that reads somebody's diary is one fewer copy the better.
+
+export interface CalendarGrant {
+  refreshToken: string
+}
+
+/** The grant, or null where the calendar was never allowed or has been disconnected. */
+export function loadCalendarGrant(): CalendarGrant | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(storageKey(CALENDAR_KEY)) ?? 'null')
+    const token = raw && typeof raw === 'object' ? (raw as CalendarGrant).refreshToken : undefined
+    return typeof token === 'string' && token ? { refreshToken: token } : null
+  } catch {
+    return null
+  }
+}
+
+/** Keep a grant, or null to forget it. */
+export function saveCalendarGrant(grant: CalendarGrant | null) {
+  if (grant) writeKey(storageKey(CALENDAR_KEY), JSON.stringify({ refreshToken: grant.refreshToken }))
+  else localStorage.removeItem(storageKey(CALENDAR_KEY))
 }
