@@ -1,5 +1,25 @@
 [
   {
+    "version": "11.12.0",
+    "date": "2026-12-03",
+    "commits": [
+      {
+        "subject": "Suggested answers can make appointments and use contacts",
+        "body": [
+          {
+            "text": "An answer can carry an appointment to add, move or cancel, written under its words on its cell. Nothing happens until that answer is chosen and said: Speak makes it, once, and only while the words are still the answer as it was chosen. What a change names is held to what the model was shown — an event it read, a contact it looked up — so it cannot move an event it never saw or invite a stranger. Google tells whoever is on the event."
+          },
+          {
+            "text": "The model can look somebody up in their Google contacts by name (name, emails, phones, birthday), and Aliases can bring their contacts' names into the contacts list."
+          },
+          {
+            "text": "Sign-in asks for calendar.events and contacts.readonly in place of calendar.readonly, and the grant keeps what Google allowed. Settings → Your calendar and contacts, the guide and the privacy policy say so."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.11.20",
     "date": "2026-12-03",
     "commits": [
