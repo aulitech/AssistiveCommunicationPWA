@@ -197,7 +197,7 @@ export function useCaretDwell(
   const placeCaret = useCallback(() => {
     const el = fieldRef.current
     if (!el) return
-    // A dwell in the message or the question box is asking to type there, so
+    // A dwell in the message box is asking to type there, so
     // it may have the system keyboard — see `wantSystemKeyboard`.
     if (el.matches(ASKS_FOR_KEYBOARD)) {
       el.removeAttribute('inputmode')

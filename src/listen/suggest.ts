@@ -224,7 +224,7 @@ export type SuggestResult =
   | { status: 'ok'; replies: string[]; changes: (CalendarChange | null)[] }
   /**
    * `refused` where Anthropic turned the key itself away, which no retry will
-   * mend: the question box stops taking questions until the key changes.
+   * mend: answers are not offered again until the key changes.
    */
   | { status: 'error'; error: string; refused?: true }
 
@@ -332,7 +332,7 @@ export type KeyCheck = { ok: true } | { ok: false; error: string }
  * a key that cannot do that cannot answer a question either.
  *
  * **Nothing is saved that could not be checked.** A key saved unchecked would
- * leave the question box open to a key that has never worked, and a failure it
+ * offer answers on a key that has never worked, and a failure it
  * only finds out about with somebody waiting for an answer.
  */
 export async function checkReplyKey(apiKey: string): Promise<KeyCheck> {

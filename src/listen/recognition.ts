@@ -2,8 +2,9 @@
 //
 // Peri has always been one-directional: somebody says something, and the other
 // half of the conversation is a person talking into the room with no trace of it
-// on the board. Listen mode is that half — the question is heard, written down,
-// and can then be read, corrected and translated like anything else here.
+// on the board. The microphone writes that half down — what is heard is typed at
+// the caret, where it can be read, corrected and answered like anything else
+// written there (`talk/use-dictation.ts`).
 //
 // **This is the browser's ear, not ours.** `SpeechRecognition` is a platform API
 // and what it does with the audio is the platform's business: most browsers send
@@ -80,12 +81,19 @@ export interface Listening {
   onSound?: (on: boolean) => void
 }
 
+/**
+ * What a session that heard no speech ends with — not a failure to somebody
+ * dictating, who may simply not have been talking yet: `talk/use-dictation.ts`
+ * listens again on it rather than saying anything.
+ */
+export const NOTHING_HEARD = 'Nothing was heard'
+
 /** Why listening ended, in words somebody can act on. */
 function describe(error: string): string {
   if (error === 'not-allowed' || error === 'service-not-allowed') {
     return 'The microphone was refused — allow it for Peri in your browser'
   }
-  if (error === 'no-speech') return 'Nothing was heard'
+  if (error === 'no-speech') return NOTHING_HEARD
   if (error === 'audio-capture') return 'No microphone was found'
   if (error === 'network') return 'Could not reach the speech service'
   if (error === 'aborted') return ''
@@ -126,7 +134,8 @@ export function listen(tag: string, { onHeard, onDone, onSound }: Listening): ()
   const finish = (error?: string) => {
     if (done) return
     done = true
-    if (error) reportFailure('listen', error)
+    // A silence is not a failure, and dictation meets one every few seconds.
+    if (error && error !== NOTHING_HEARD) reportFailure('listen', error)
     onDone(error)
   }
 

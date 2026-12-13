@@ -36,7 +36,7 @@ export const HELP_SECTIONS: ProseSection[] = [
       ),
       list(
         'At the far left of the top row: :copy: and :paste:, then :undo: and :redo:, which take back the last change you made to the board and make it again. A phone has none of these: press and hold in the box to copy or paste.',
-        'In the middle of the top row: :listen:, which opens a second box for what somebody is saying to you, then :auto-speak:, lit while it is on and edit mode while it is off — then :please:, and :present: on a computer or tablet.',
+        'In the middle of the top row: :listen:, which types what the microphone hears where the caret is, then :auto-speak:, lit while it is on and edit mode while it is off — then :please:, and :present: on a computer or tablet.',
         'At the right of the top row, on a wide screen: the language and the voice.',
         'At the left end of the line: :clear:, which empties the box — and afterwards offers :undo:.',
         'Right after the last word you write: :speak:, filled in green, because it is the one the whole board exists to reach. It is there once there is something in the box, and moves along as the words do.',
@@ -177,7 +177,7 @@ export const HELP_SECTIONS: ProseSection[] = [
       ),
       list(
         ':copy: puts the message on the clipboard to send somewhere else.',
-        ":paste: brings in whatever was last copied, at the point the caret is sitting, in whichever box has it — the message or a phrase being written, the question, or a link's text or address.",
+        ":paste: brings in whatever was last copied, at the point the caret is sitting, in whichever box has it — the message or a phrase being written, or a link's text or address.",
       ),
       text(
         ':please:, after :auto-speak: in the middle of the row, puts ", please" on the end of everything Peri says while it is lit — in the language Peri is speaking, so "por favor" in Spanish.',
@@ -552,32 +552,24 @@ export const HELP_SECTIONS: ProseSection[] = [
     title: 'Hearing a question',
     blocks: [
       text(
-        ":listen:, first of the modes in the middle of the message box's row, listens to whoever is talking to you. What it hears appears on a line of its own inside the message box — left of the message on a wide screen, above it on a narrow one — where you can correct it, read it in your own language, and answer it.",
+        ":listen:, first of the modes in the middle of the message box's row, turns on the microphone. What it hears is typed where the caret is, as if you had typed it — so a question somebody asks you lands in the message box, where you can correct it and ask for answers to it.",
       ),
       list(
-        'Rest on :listen: to start, and again to stop and close the box.',
-        'Starting empties the message box, so your answer starts fresh — once you stop, :undo: brings back what was there. It also turns off :please:.',
-        'Typing in the box stops the microphone, so nothing it hears is written over what you type.',
-        'The box needs your own Anthropic API key — see Getting suggested answers. Without one, or with one Anthropic does not accept, the box says so and takes nothing, typed or heard.',
-        'Starting it turns :auto-speak: off, so you build your answer in the box from phrases and suggested answers. :speak: says it, and keeps it as a phrase.',
-        'Stopping goes back to the way you were working before, with your answer in the box. Choosing :auto-speak: while listening stops listening and turns auto-speak on.',
-        'The box fills as the words arrive, so you can see it is working.',
-        'It is the same kind of box as the message one, in the same size of writing, and it grows to match it. Rest on it to put the caret in, and rest longer to select a word or the lot — recognisers mis-hear names.',
-      ),
-      text("Its own controls are on the line its words are on, as the message box's are:"),
-      list(
-        ':clear:, at the left end, empties it **and starts listening again**, which is what you want when what came back was wrong. There is no separate button for the microphone.',
-        ':undo: puts the words back and stops listening, if you cleared it by mistake.',
-        ':suggest:, right after the last word of the question once there is one, offers answers to it, as cells on the board to choose between.',
+        'Rest on :listen: to turn it on, and again to turn it off. It is lit while it is on, and brighter while sound is coming in.',
+        'It stays on until you turn it off, carrying on after a pause. It goes deaf while Peri is speaking, so your own words are not typed back in, and listens again when Peri stops.',
+        "The words go in at the caret, in whichever box has it — the message, a phrase being written, or a field such as a link's text. Move the caret and the next words go there.",
+        'The words change as they arrive, the browser guessing and then settling, so you can see it is working.',
+        'Recognisers mis-hear names. Rest on the box to put the caret in, and rest longer to select a word or the lot, as you would to correct anything you typed.',
+        'Nothing about the board changes when it is on: :auto-speak:, :please: and what is in the box stay as they were.',
       ),
       text(
         'Your browser does the listening, not Peri. Most browsers send what the microphone picks up to a speech service of their own to turn it into words — the same one behind dictation elsewhere on your device. That is between you and your browser, and it does not pass through us.',
       ),
       text(
-        'The first time you use it your browser asks your permission. If you refuse, the box says so and nothing else about the board changes.',
+        'The first time you use it your browser asks your permission. If you refuse, a line says so, the microphone turns off, and nothing else about the board changes.',
       ),
       text(
-        'Nothing heard is kept. Closing the box forgets it, and it is never in a backup file and never sent to your other devices.',
+        'Nothing heard is kept apart from what you leave in the box, which is the same as anything you typed there.',
       ),
     ],
   },
@@ -585,7 +577,7 @@ export const HELP_SECTIONS: ProseSection[] = [
     title: 'Getting suggested answers',
     blocks: [
       text(
-        'With an Anthropic account set up under Settings, Peri can offer answers to the question that was heard — up to twenty of them, on the board, under a tab called Answers.',
+        'With an Anthropic account set up under Settings, :suggest: comes after :speak: once there are words in the message box. Rest on it, and Peri offers answers to what the box says — up to twenty of them, on the board, under a tab called Answers.',
       ),
       text(
         'Put the key in with :paste: beside the field, then Save. Saving the key sends it to Anthropic once, on its own, to check that it works, so a key with a typo in it is caught there rather than when somebody is waiting for an answer.',
@@ -597,28 +589,22 @@ export const HELP_SECTIONS: ProseSection[] = [
         'It is never the same one twice in an hour, and it is not kept as something you said: it does not go into Library, and it is not part of the conversation the next answer is written against.',
       ),
       text(
-        'It asks on its own as soon as the person talking to you stops, so long as the message box is empty — you do not have to ask for it. The board goes to the answers as they come, and back to where you were when the question is done with.',
-      ),
-      text(
-        ':suggest: under the heard box asks again, which is what you want after correcting the question or clearing the box.',
+        'It asks only when you rest on :suggest: — nothing is sent because words arrived. The board goes to the answers as they come, and back to where you were if none came.',
       ),
       list(
-        'They are only ever suggestions. Resting on one puts it in the message box in place of what was there. It is never spoken for you: you say it by resting on :speak:, which while the question is open keeps it as a phrase too.',
+        'They are only ever suggestions. Resting on one puts it in the message box in place of the question, and resting on another swaps it. It is never spoken for you: you say it by resting on :speak:.',
         'You can change every word of it first, rest on another answer to swap it, or :clear: it and say something else entirely.',
-        'They stay until the next question is answered. Closing the box, correcting the question, listening again or even closing Peri leaves them under the Answers tab, in case you want to go back to one.',
+        'They stay until the next question is answered. Emptying the box, changing it, listening again or even closing Peri leaves them under the Answers tab, in case you want to go back to one.',
         'While new ones are on their way the old ones are out of sight, so they cannot be mistaken for answers to the new question. If asking fails, they come back.',
-        'It will not write over a message you have already started, and it does not ask for answers either — so a message half written is how you tell it to stay out of the way.',
         'While it is thinking, the Answers tab says so. They usually take a second or two, longer if it has to look something up.',
         'The answers come from three places: your own phrases, answers it writes itself, and anything it had to look up. Your phrases are up to a third of them, word for word, with any gap left open — the rest are words your board has not got, which is usually what you are short of when somebody asks you something.',
         'It answers questions about the world as somebody who knows the subject would — the medicine, the law, the car, the football — rather than vaguely, and looks something up if it has to.',
         'It does not answer questions about you: it has never met you, so anything about what you did, felt or want comes back as a gap for you to fill in, with the caret landing in it when you choose that answer.',
       ),
       text(
-        'The question is sent to Anthropic to be answered, on your own account and your own credits, and the phrases on your board go with it — the ones Peri comes with, any you wrote yourself, and the messages you have said, which are kept as phrases. How often you use each one does not.',
+        'What is in the message box is sent to Anthropic to be answered, on your own account and your own credits, and the phrases on your board go with it — the ones Peri comes with, any you wrote yourself, and the messages you have said, which are kept as phrases. How often you use each one does not.',
       ),
-      text(
-        'Nothing is sent by listening alone — it goes when a reply is being written, which is as soon as a question finishes unless there is already something in the message box.',
-      ),
+      text('Nothing is sent by listening, or by typing — it goes only when you rest on :suggest:.'),
       text(
         'Where the answer needs looking up, it is searched for on the web, so the question reaches a search index too. That takes a few seconds, which is why it only happens when the question really needs it.',
       ),
@@ -635,9 +621,7 @@ export const HELP_SECTIONS: ProseSection[] = [
       text(
         'That row also lets you choose which model writes the answers. Quickest is the default, because somebody is waiting in front of you. Two of the others read a question more closely and take a little longer, and the last one writes more like a person and less like a form.',
       ),
-      text(
-        'Without a key nothing is offered and nothing is sent, and everything else about listening works exactly the same.',
-      ),
+      text('Without a key :suggest: is not there and nothing is sent, and the microphone works exactly the same.'),
       text(
         "Signed in with Google, the answers can use your calendar and your contacts. Google's screen asks when you sign in, and you can untick either there.",
       ),
@@ -926,7 +910,7 @@ export const HELP_SECTIONS: ProseSection[] = [
         'Synchronize keeps an encrypted copy of your board on our server, for your other devices. We cannot read it.',
         'An ElevenLabs voice sends the words you speak to ElevenLabs to be spoken back.',
         'A spoken language sends the phrases you wrote yourself to Google to be translated, once each.',
-        'Listening lets your browser send what it hears to a speech service of its own, and suggested answers send the question, with your phrases, to Anthropic.',
+        'Listening lets your browser send what it hears to a speech service of its own, and :suggest: sends what is in the message box, with your phrases, to Anthropic.',
       ),
       text(
         'With no connection each of those simply stops. Everything else carries on, the emergency bar included.',

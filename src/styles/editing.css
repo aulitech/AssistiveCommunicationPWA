@@ -23,7 +23,7 @@
    card's edge and the phrase table's rim say which mode it is, and Spero asked
    for the box to be plain. */
 
-/* **The message and question boxes draw no fill while a rest places the
+/* **The message box draws no fill while a rest places the
    caret** — the caret landing is what says it worked, and Spero asked for the
    boxes to have no animation at all. The single-line fields still fill
    (`.caret-field.dwelling`), with this.

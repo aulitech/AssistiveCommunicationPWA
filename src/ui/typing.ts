@@ -58,6 +58,16 @@ export function insertText(field: TextField, text: string) {
 }
 
 /**
+ * Put `text` in place of `from`–`to`, and the caret at `caret` — what dictation
+ * does as the words it heard are revised: the same stretch written again, not
+ * a selection somebody made.
+ */
+export function replaceRange(field: TextField, from: number, to: number, text: string, caret: number) {
+  writeValue(field, field.value.slice(0, from) + text + field.value.slice(to))
+  field.setSelectionRange(caret, caret)
+}
+
+/**
  * Take back the selection, or the character before the caret.
  *
  * Answers whether it removed anything, so a repeat can stop at the start of the
@@ -156,15 +166,15 @@ export function mayTakeCaret(): boolean {
 
 // ── The system keyboard ──────────────────────────────────────────────────────
 
-/** Whether somebody has asked to type into the message or the question box. */
+/** Whether somebody has asked to type into the message box. */
 let systemKeyboard = false
 const systemKeyboardListeners = new Set<() => void>()
 
 /**
  * **A phone's or a browser's own keyboard comes up only when it is asked for**
- * — a click, a tap or a dwell in the message or the question box — and goes
- * down again at a press or a dwell anywhere else. Until then both boxes say
- * they want none (`inputMode="none"`), and they keep their caret all the same,
+ * — a click, a tap or a dwell in the message box — and goes
+ * down again at a press or a dwell anywhere else. Until then the box says
+ * it wants none (`inputMode="none"`), and they keep their caret all the same,
  * so a hardware keyboard and Peri's own still type into them. Peri puts the
  * caret in a box on its own often — after a phrase, after a paste, whenever
  * focus falls to nothing — and each of those was half a screen of keyboard
@@ -192,8 +202,8 @@ export function barSystemKeyboard(on: boolean) {
   keyboardBarred = on
 }
 
-/** The two boxes the system keyboard is asked for in. */
-export const ASKS_FOR_KEYBOARD = '.text-display, .heard-text'
+/** The box the system keyboard is asked for in. */
+export const ASKS_FOR_KEYBOARD = '.text-display'
 
 /**
  * A press anywhere but in one of the boxes puts the keyboard away. Where it is

@@ -59,8 +59,7 @@
 
 /* The words and the arrows that scroll them, so the arrows are placed against
    the words rather than against the line's two ends. */
-.message-field,
-.heard-field {
+.message-field {
   position: relative;
   flex: 1;
   min-width: 0;
@@ -133,17 +132,8 @@
 .box-scroll .scroll-arrow svg { width: 1rem; height: 1rem; }
 
 /* The room the arrows stand in, taken from the words only while they are there. */
-.text-display.has-scroll,
-.heard-text.has-scroll {
+.text-display.has-scroll {
   padding-right: calc(var(--box-pad-x) + 2.3rem);
-}
-
-/* The heard box and its arrows, positioned against the box rather than against
-   everything its card holds under it. */
-.heard-field {
-  position: relative;
-  display: flex;
-  flex-direction: column;
 }
 
 .text-display::-webkit-scrollbar { display: none; }
@@ -225,8 +215,8 @@
   pointer-events: none;
 }
 
-/* Clear's X, wherever it is drawn — the message's line, the question's, and the
-   guide — in its own muted red. See `ClearIcon`. */
+/* Clear's X, wherever it is drawn — the message's line and the guide — in its
+   own muted red. See `ClearIcon`. */
 svg.clear-x { color: var(--clear-red); }
 
 .icon-btn .dwell-ring {
