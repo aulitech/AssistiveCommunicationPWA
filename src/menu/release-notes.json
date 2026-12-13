@@ -1,5 +1,22 @@
 [
   {
+    "version": "11.13.1",
+    "date": "2026-12-13",
+    "commits": [
+      {
+        "subject": "Bump cross-spawn from 7.0.6 to 7.1.2",
+        "body": [
+          {
+            "text": "Bumps [cross-spawn](https://github.com/moxystudio/node-cross-spawn) from 7.0.6 to 7.1.2. - [Release notes](https://github.com/moxystudio/node-cross-spawn/releases) - [Changelog](https://github.com/moxystudio/node-cross-spawn/blob/master/CHANGELOG.md) - [Commits](https://github.com/moxystudio/node-cross-spawn/compare/v7.0.6...v7.1.2)"
+          },
+          {
+            "text": "--- updated-dependencies: - dependency-name: cross-spawn dependency-version: 7.1.2 dependency-type: indirect ..."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.13.0",
     "date": "2026-12-13",
     "commits": [
