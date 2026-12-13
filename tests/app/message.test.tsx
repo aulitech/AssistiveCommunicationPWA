@@ -666,8 +666,7 @@ describe('the message box growing', () => {
     const declared = box.match(/max-height: *([^;]+);/)?.[1]
     expect(declared, 'the message box is not capped at all').toBeDefined()
 
-    // The cap is a named number now, because the heard box beside it on a wide
-    // screen is capped *against* it. So follow the reference: asserting the box
+    // The cap is a named number, so follow the reference: asserting the box
     // states the number itself would be a test that could only pass while it was
     // written down in two places, which is the thing the name exists to stop.
     const token = declared!.match(/var\((--[\w-]+)\)/)?.[1]
@@ -728,8 +727,7 @@ describe('the card', () => {
     expect(asked, 'nothing asked for it to be placed again').toBeGreaterThan(0)
   })
 
-  // The row above, and under it the lines — the message's, and the question's
-  // before it while listen mode is open (`app/listen.test.tsx`).
+  // The row above, and under it the line the words are written on.
   it('puts the row above the line, and the line under it', () => {
     renderApp()
     expect([...$('.message-wrap')!.children].map(el => el.className.split(' ')[0])).toEqual([
@@ -863,29 +861,25 @@ describe('the card', () => {
     // **And the boxes inside it are plain**: no edge in edit mode, no line along
     // a focused box's foot. Spero asked for both to go.
     expect(css, 'an edge on the box in edit mode').not.toMatch(/\.app\.edit-mode \.text-display[^{]*\{/)
-    expect(css, 'a line along a focused box').not.toMatch(/\.(text-display|heard-text):focus \{/)
+    expect(css, 'a line along a focused box').not.toMatch(/\.text-display:focus \{/)
     // **Nor a fill while a rest places the caret** — no animation on either box.
-    expect(css, 'a dwell fill on a box').not.toMatch(/\.(text-display|heard-text)\.dwelling/)
+    expect(css, 'a dwell fill on a box').not.toMatch(/\.text-display\.dwelling/)
     expect(css, 'an accent of its own left on the card').not.toMatch(/--card-focus/)
     expect(css).toMatch(
       /\.message-wrap > \.message-lines,\s*\.message-wrap > \.link-fields \{\s*border-top: 1px solid var\(--card-rule\);/,
     )
     expect(css).toMatch(/--card-rule: color-mix\(in srgb, var\(--card-edge\) \d+%, var\(--card-ground\)\);/)
-    expect(value('.heard-wrap', 'background'), 'a ground round the question').toBeUndefined()
-    expect(value('.heard-wrap', 'border'), 'an edge round the question').toBeUndefined()
     expect(value('.text-display', 'background'), 'a ground of its own inside the card').toBe('transparent')
     expect(value('.text-display', 'border')).toBe('none')
     expect(css).not.toMatch(/\.message-wrap:focus-within/)
 
-    // Every control in either card is the microphone's size, and draws its glyph at the microphone's.
+    // Every control in the card is the microphone's size, and draws its glyph at the microphone's.
     const mic = { box: value('.mode-btn', 'height'), glyph: value('.mode-btn svg', 'height') }
     expect(value('.icon-btn.in-card', 'height')).toBe(mic.box)
     expect(value('.icon-btn.in-card svg', 'height')).toBe(mic.glyph)
-    expect(value('.heard-btn svg', 'height')).toBe(mic.glyph)
     expect(block('.icon-btn.in-card.is-primary'), 'speak is filled, as a chat app fills send').toMatch(
       /background: *var\(--accent\)/,
     )
-    expect(block('.heard-btn.is-primary'), 'ask is not filled as speak is').toMatch(/background: *var\(--accent\)/)
     // The menu is a bare glyph: no ground or edge of its own.
     expect(block('.icon-btn.menu-btn')).toMatch(/background: *transparent/)
     expect(block('.icon-btn.menu-btn')).toMatch(/border-color: *transparent/)

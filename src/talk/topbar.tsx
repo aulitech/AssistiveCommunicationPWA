@@ -34,6 +34,7 @@ import {
   useSystemKeyboardWanted,
   wantSystemKeyboard,
   barSystemKeyboard,
+  ASKS_FOR_KEYBOARD,
 } from '../ui/typing'
 import {
   AutoSpeakIcon,
@@ -45,8 +46,9 @@ import {
   PasteIcon,
   PleaseIcon,
   PresentIcon,
-  QuestionIcon,
+  MicIcon,
   SpeakIcon,
+  SuggestIcon,
   StopIcon,
   RedoIcon,
   UndoIcon,
@@ -58,7 +60,7 @@ import { BoxScroll } from '../ui/controls'
 import type { Composer } from './use-composer'
 import type { Editor } from './use-editor'
 import type { Listener } from './use-listen'
-import { HeardBox } from './heard'
+import type { Dictation } from './use-dictation'
 import { LinkFields } from './link-fields'
 
 /**
@@ -221,7 +223,6 @@ export function Topbar({
   editor,
   editMode,
   onToggleEdit,
-  answering,
   menuOpen,
   onToggleMenu,
   keyboardOpen,
@@ -233,7 +234,9 @@ export function Topbar({
   onCopy,
   onPasted,
   listener,
-  onToggleListen,
+  onSuggest,
+  dictation,
+  onToggleMic,
   presenting,
   onTogglePresenting,
   onTogglePlease,
@@ -243,8 +246,6 @@ export function Topbar({
   editor: Editor
   editMode: boolean
   onToggleEdit: () => void
-  /** A question open: auto-speak is off, and its control stops listening. */
-  answering: boolean
   menuOpen: boolean
   onToggleMenu: () => void
   /** Peri's own keyboard, for a device where nothing else can type. */
@@ -264,14 +265,14 @@ export function Topbar({
   onCopy: () => void
   /** Says what came of asking, so the screen can report a refusal out loud. */
   onPasted: (result: PasteResult) => void
-  /** Listen mode: the microphone, and the box above the message — see `use-listen.ts`. */
+  /** Suggested answers — see `use-listen.ts`: whether they can be asked for, and whether they are coming. */
   listener: Listener
-  /**
-   * The microphone control, which is `listener.toggle` with the board's mode
-   * hung on it — opening it puts the board in auto-speak, and that decision
-   * belongs beside `setMode` in `talk.tsx` rather than here.
-   */
-  onToggleListen: () => void
+  /** Answers to what the box holds, onto the board — the control after Speak. */
+  onSuggest: () => void
+  /** The microphone, typing what it hears at the caret — see `use-dictation.ts`. */
+  dictation: Dictation
+  /** The microphone's control, which the screen says the change of in a toast. */
+  onToggleMic: () => void
   /** Whether the presentation window is open — see `talk/use-presentation.ts`. */
   presenting: boolean
   onTogglePresenting: () => void
@@ -330,24 +331,15 @@ export function Topbar({
   })
 
   /**
-   * The box the question lands in. Made here rather than in `HeardBox`, because
-   * the two boxes are held to one height and this bar is the only thing that can
-   * measure both.
-   */
-  const heardRef = useRef<HTMLTextAreaElement>(null)
-
-  /**
-   * Whether either box has more in it than shows, for the arrows inside them.
+   * Whether the box has more in it than shows, for the arrows inside it.
    * Measured here, beside the heights, because a box at its cap grows *inside*
    * without growing outside, and nothing fires for that but the fit below.
    */
   const messageEdges = useScrollEdges(textareaRef)
-  const heardEdges = useScrollEdges(heardRef, listener.open)
   /**
-   * **Focus is always in a box**: the question's while it is open, the
-   * message's otherwise. Put there as the question opens and as it closes, and
-   * put back whenever it falls to nothing — a panel or a dialog closing, a
-   * press on empty space — so a key typed always lands in one of the two.
+   * **Focus is always in the box**: put there as the board opens, and put back
+   * whenever it falls to nothing — a panel or a dialog closing, a press on
+   * empty space — so a key typed, or a word heard, always lands somewhere.
    * Moved to another field or a control by Tab, it is left there: that is
    * somebody choosing where it goes. The message box gets back the caret its
    * own state says it had, since Chrome moves an unfocused box's caret to the
@@ -365,14 +357,12 @@ export function Topbar({
   const focusBox = useCallback(() => {
     // Not on its own after a finger — see `mayTakeCaret` — nor while resting.
     if (resting || !mayTakeCaret()) return
-    const heard = listener.open ? heardRef.current : null
-    if (heard) return heard.focus({ preventScroll: true })
     const box = textareaRef.current
     if (!box) return
     box.focus({ preventScroll: true })
     const at = Math.min(caretRef.current, box.value.length)
     box.setSelectionRange(at, at)
-  }, [listener.open, textareaRef, resting])
+  }, [textareaRef, resting])
   useEffect(() => {
     focusBox()
   }, [focusBox])
@@ -408,7 +398,7 @@ export function Topbar({
     wasWanted.current = keyboardWanted
     if (!was || keyboardWanted) return
     const box = document.activeElement
-    if (!(box instanceof HTMLTextAreaElement) || !box.matches('.text-display, .heard-text')) return
+    if (!(box instanceof HTMLTextAreaElement) || !box.matches(ASKS_FOR_KEYBOARD)) return
     const [from, to] = [box.selectionStart, box.selectionEnd]
     box.blur()
     if (resting || !mayTakeCaret()) return
@@ -426,27 +416,18 @@ export function Topbar({
   }, [focusBox])
 
   const { update: remeasureMessage } = messageEdges
-  const { update: remeasureHeard } = heardEdges
 
   /**
-   * Both boxes grow with what is in them, up to a few lines — **and to the same
-   * height as each other**, whichever is holding more deciding it.
+   * The box grows with what is in it, up to a few lines.
    *
-   * The message box was one line, fixed, with the overflow scrolled and the
-   * scrollbar hidden — so a message longer than the box went above the fold and
-   * stayed there. Every other surface in this app has dwell controls for
-   * scrolling; these two have none, and nothing to hang them on, so what scrolls
-   * out of one is gone as far as a gaze user is concerned.
-   *
-   * **One height for the pair**, because on a wide screen they stand side by
-   * side: two boxes of somebody's speech at different heights read as two
-   * unrelated things rather than as the two halves of one exchange, and the
-   * question is not a caption on the answer.
+   * It was one line, fixed, with the overflow scrolled and the scrollbar
+   * hidden — so a message longer than the box went above the fold and stayed
+   * there. Past the cap it scrolls, by the arrows inside it (`BoxScroll`).
    *
    * Measured rather than counted: a line is however many characters fit at this
    * text size and this width, which is not a number this can know. The cap is in
-   * the stylesheet, where one `max-height` clamps both — so the pair cannot eat
-   * the board however long either of them gets.
+   * the stylesheet, where `max-height` clamps it — so the box cannot eat the
+   * board however long it gets.
    *
    * **Where nothing can be measured, nothing is set.** `scrollHeight` is 0 in
    * jsdom, and a box set to nought is a box nobody can see; the same fallback
@@ -455,34 +436,13 @@ export function Topbar({
   const value = editMode ? draft.text : text
   /** Whether there is anything to send — Speak and Save are drawn only then. */
   const hasWords = value.trim() !== ''
-  const question = listener.open ? listener.notice || listener.heard.said : ''
-
-  /**
-   * A reply is out, and the box it is coming to says so.
-   *
-   * **In the message box rather than in the corner**, unlike everything else
-   * this app waits on: a question is now answered without being asked to be, so
-   * the seconds between somebody being spoken to and words appearing are seconds
-   * in which nothing at all has happened as far as they can tell. The indicator
-   * stands where the first line of the reply will be, so what it says is *the
-   * words are coming here* rather than *the app is busy*.
-   *
-   * Only the reply. A translation goes under the question and has its own box to
-   * appear in; this is the one that lands somewhere else.
-   *
-   * It waits the same quarter-second every other indicator here waits — see
-   * `BusyIndicator`. Nothing is quick enough for that to matter often, but a
-   * key the service will not accept comes back in one round trip, and a spinner
-   * that appears and goes is worse on this screen than anywhere: the pointer is
-   * somebody's gaze, and a thing that moves in the corner of an eye aims it. */
   useEffect(() => {
     const fit = () => {
-      const boxes = [textareaRef.current, heardRef.current].filter(el => el !== null)
+      const boxes = [textareaRef.current].filter(el => el !== null)
       if (boxes.length === 0) return
-      // Back to one line first, and **both of them before either is measured**:
-      // `scrollHeight` includes whatever height a box is already holding, so one
-      // still standing at the other's height would report it straight back and
-      // the pair would only ever grow.
+      // Back to one line first: `scrollHeight` includes whatever height the box
+      // is already holding, so it would report that straight back and only ever
+      // grow.
       for (const el of boxes) el.style.height = ''
       // The copies `AfterText` lays out count too: a control that wrapped onto a
       // line of its own after the last word needs the box to hold that line.
@@ -511,11 +471,10 @@ export function Topbar({
       // Whatever the heights did, whether there is more than shows is a fresh
       // question — the cap is where a box stops growing and starts scrolling.
       remeasureMessage()
-      remeasureHeard()
     }
     fit()
     // The width decides where the lines break, and the width changes with the
-    // window — a phone turned on its side rewraps every line in both boxes.
+    // window — a phone turned on its side rewraps every line.
     window.addEventListener('resize', fit)
     // **And with what stands beside a box**, which no window event says: edit
     // mode once put what was being edited at the line's right end, narrowing the box
@@ -532,14 +491,14 @@ export function Topbar({
       }
       if (changed) fit()
     })
-    for (const el of [textareaRef.current, heardRef.current]) if (el) watch.observe(el)
+    if (textareaRef.current) watch.observe(textareaRef.current)
     return () => {
       window.removeEventListener('resize', fit)
       watch.disconnect()
     }
     // `editMode` too: it changes what stands beside the box, and so where its
     // words break, without changing them.
-  }, [value, question, listener.open, editMode, textareaRef, settings.zoom, remeasureMessage, remeasureHeard])
+  }, [value, editMode, textareaRef, settings.zoom, remeasureMessage])
 
   // A link pasted or dropped here becomes `[label](url)`, so the message reads
   // as the page's name and still carries the address when it is copied out. Into
@@ -566,7 +525,7 @@ export function Topbar({
   // Asking is asynchronous and can be refused, so what came of it goes back to
   // the screen to be said out loud rather than being swallowed here.
   //
-  // **Into the field with the caret** — the question, a link's text or
+  // **Into the field with the caret** — a link's text or
   // address, a category's name being typed — and into the message where that
   // is the message, or nothing has the caret. Asking does not move the caret:
   // no control takes focus, so the field it was in still has it.
@@ -580,8 +539,7 @@ export function Topbar({
   return (
     <header className="topbar">
       {/* The message card: the row of controls, and under it the line the
-          words are written on — and, while listen mode is open, the question's
-          line beside it or above it. */}
+          words are written on. */}
       <div className="text-display-wrap">
         <div className="message-wrap">
           {/* **The card's row of controls, above the line**: the clipboard at
@@ -636,15 +594,18 @@ export function Topbar({
               </div>
             )}
             <div className="tools-modes">
-              {listener.available && (
+              {dictation.available && (
                 <div className="topbar-listen">
+                  {/* **The microphone types what it hears at the caret**, on
+                      until it is turned off — see `use-dictation.ts`. Lit while
+                      it is on, and brighter while sound is coming in. */}
                   <ModeToggle
-                    className="listen-toggle"
-                    on={listener.open}
-                    onToggle={onToggleListen}
-                    label={listener.open ? 'Stop listening' : 'Listen to a question'}
+                    className={cx('listen-toggle', dictation.hearing && 'is-hearing')}
+                    on={dictation.on}
+                    onToggle={onToggleMic}
+                    label={dictation.on ? 'Stop listening' : 'Listen: type what the microphone hears'}
                   >
-                    <QuestionIcon />
+                    <MicIcon />
                   </ModeToggle>
                 </div>
               )}
@@ -657,14 +618,10 @@ export function Topbar({
                   className="autospeak-toggle"
                   on={!editMode}
                   onToggle={onToggleEdit}
-                  // Off while a question is open, and choosing it stops
-                  // listening — see `toggleAutoSpeak` in `talk.tsx`.
                   label={
-                    answering
-                      ? 'Stop listening and turn on auto-speak'
-                      : editMode
-                        ? 'Turn on auto-speak — speak phrases immediately'
-                        : 'Turn off auto-speak — edit phrases'
+                    editMode
+                      ? 'Turn on auto-speak — speak phrases immediately'
+                      : 'Turn off auto-speak — edit phrases'
                   }
                 >
                   <AutoSpeakIcon />
@@ -786,21 +743,7 @@ export function Topbar({
             {speaking && <StopBar />}
           </div>
 
-          {/* **The lines the words are written on** — the question's, while
-              listen mode is open, and the message's. Left of the message's on
-              a wide screen and above it on a narrow one, which is the
-              stylesheet's call and not this file's. Two boxes either way, and
-              one of them is somebody else's words: mixing them would make the
-              question and the answer one thing to be untangled by whoever is
-              waiting for a reply. The question first in the markup, so it
-              reads first in both arrangements and in a screen reader. Opening
-              it moves the message's line, which is why the toggle holds the
-              dwells. */}
           <div className="message-lines">
-            {listener.open && (
-              <HeardBox listener={listener} fieldRef={heardRef} edges={heardEdges} noKeyboard={noKeyboard} />
-            )}
-
             {/* **The line the words are written on**: the slot that empties the box
               at its left end, then the words, with Speak — or Save in edit
               mode — right after the last of them. */}
@@ -894,7 +837,8 @@ export function Topbar({
                 {/* **Speak right after the last word**, as if it were the next one —
                   Save in edit mode — and only once there are words: see
                   `AfterText`, which finds where the words end and holds the
-                  dwells if it lands under a resting pointer. */}
+                  dwells if it lands under a resting pointer. **Then suggested
+                  answers**, to whatever the box holds, where a key is set up. */}
                 <AfterText
                   fieldRef={textareaRef}
                   value={value}
@@ -928,6 +872,18 @@ export function Topbar({
                         <SpeakIcon />
                       </ActionButton>
                     ))}
+                  {hasWords && listener.canSuggest && (
+                    <ActionButton
+                      className="in-card suggest-btn"
+                      onSelect={onSuggest}
+                      // Named for where they go. They land on the board to be
+                      // chosen between, and nothing here ever speaks one.
+                      label="Suggest answers to this, onto the board"
+                      disabled={listener.asking}
+                    >
+                      <SuggestIcon />
+                    </ActionButton>
+                  )}
                 </AfterText>
               </div>
             </div>

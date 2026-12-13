@@ -364,19 +364,16 @@
  * pixels outside it. `.caret-field` is every single-line field in the app — see
  * `DwellInput` — and each says focus on its own border below. */
 .text-display:focus-visible,
-.heard-text:focus-visible,
 .caret-field:focus-visible {
   outline: none;
 }
 
 /* The one sign of focus a field gives, so that taking the ring away above takes
-   nothing a keyboard user was relying on. The heard box had the ring taken away
-   and was given nothing in its place, which left it the one field in the app
-   that showed no focus at all. */
+   nothing a keyboard user was relying on. */
 .caret-field:focus { border-color: var(--accent); }
 
-/* **The two boxes say nothing about focus**: no edge, no line along the foot,
-   no ring. Focus is always in one of them — see `focusBox` — and the caret
+/* **The box says nothing about focus**: no edge, no line along the foot,
+   no ring. Focus is always in it — see `focusBox` — and the caret
    blinking in it is the sign; a line that was lit nearly all the time said
    nothing, and Spero asked for it to go. */
 

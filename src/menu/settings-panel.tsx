@@ -950,7 +950,7 @@ function SuggestedRepliesRow({
 
   /**
    * Saved only once Anthropic has taken it, the way an ElevenLabs key is linked
-   * — a key saved unchecked opens the question box to a key that has never
+   * — a key saved unchecked offers answers on a key that has never
    * worked, and the first anybody hears of it is with a person waiting.
    */
   const save = useCallback(() => {
@@ -1030,8 +1030,8 @@ function SuggestedRepliesRow({
         )}
         <p className="eleven-note">
           {value
-            ? "Listen mode can offer up to twenty answers to a question it heard, on the board under a tab called Answers. The question is sent to Anthropic on your own account and your own credits, with the phrases on your board — the messages you have said among them, since those are kept as phrases — so the answers can be your own words, and where an answer needs looking up it is searched for on the web as well. Today's questions and the answers you chose are kept on this device so a conversation carries on making sense, and so are the last answers offered, so they are still there if Peri is reopened; only the ones you chose are ever sent. All of it is forgotten after a day. An answer that takes more than three seconds is covered by a short apology said out loud, so nobody is left in silence; those are asked for a few at a time, with nothing of yours in the request, and are not kept as something you said. Resting on an answer puts it in the message box — Peri never speaks one for you."
-            : 'Optional. Lets listen mode offer answers to a question it heard, on the board to choose between, using your own Anthropic account. The question goes with the phrases on your board, the messages you have said among them, so the answers can be your own words, and questions that need looking up are searched for on the web. Saving the key checks it with Anthropic first. The key is never put in a backup file — but with Synchronize on it does travel, encrypted, to your own devices.'}
+            ? "The suggest answers control, after Speak, offers up to twenty answers to what is in the message box — a question somebody asked you, typed or heard by the microphone — on the board under a tab called Answers. Only when you rest on it, what is in the box is sent to Anthropic on your own account and your own credits, with the phrases on your board — the messages you have said among them, since those are kept as phrases — so the answers can be your own words, and where an answer needs looking up it is searched for on the web as well. Today's questions and the answers you chose are kept on this device so a conversation carries on making sense, and so are the last answers offered, so they are still there if Peri is reopened; only the ones you chose are ever sent. All of it is forgotten after a day. An answer that takes more than three seconds is covered by a short apology said out loud, so nobody is left in silence; those are asked for a few at a time, with nothing of yours in the request, and are not kept as something you said. Resting on an answer puts it in the message box — Peri never speaks one for you."
+            : 'Optional. Adds a control after Speak that offers answers to what is in the message box, on the board to choose between, using your own Anthropic account. Only when you rest on it, what is in the box goes with the phrases on your board, the messages you have said among them, so the answers can be your own words, and questions that need looking up are searched for on the web. Saving the key checks it with Anthropic first. The key is never put in a backup file — but with Synchronize on it does travel, encrypted, to your own devices.'}
         </p>
       </div>
 

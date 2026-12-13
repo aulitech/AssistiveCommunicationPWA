@@ -18,7 +18,7 @@
 // time it lands or goes, if the pointer is where it is or was, nothing may be
 // chosen until the pointer moves — see `holdIfUnderPointer`.
 
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { Children, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { holdIfUnderPointer } from './dwell'
 import { cx } from './style'
 
@@ -66,14 +66,18 @@ export function AfterText({
   /** The words in the box, which the copy has to hold too. */
   value: string
   className?: string
-  /** The control, or nothing — when there are no words, there is nothing after them. */
+  /** The controls, or nothing — when there are no words, there is nothing after them. */
   children?: React.ReactNode
 }) {
   const mirror = useRef<HTMLDivElement>(null)
   const slotRef = useRef<HTMLSpanElement>(null)
   const controlRef = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
-  const drawn = Boolean(children)
+  // **What is drawn, not what was handed in**: Speak and suggest answers after
+  // it are two children, each `false` without words, and `[false, false]` is
+  // truthy — so Save going from under the pointer was never seen, nothing was
+  // held, and a rest on the box under it wiped the mark on the new phrase.
+  const drawn = Children.toArray(children).length > 0
 
   /** The latest `place`, for the effect below that runs on every render. */
   const placeRef = useRef<(() => void) | null>(null)

@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef } from 'react'
  *
  * Measured from the table each time a toast arrives, and again if the window
  * changes while it is up, because the table is not the same shape twice — the
- * message box grows, listen mode opens above it, Getting started takes half the
+ * message box grows, the link fields open under it, Getting started takes half the
  * screen. Written straight onto the region rather than held in state: it is
  * where something is drawn, not anything the screen decides by. Where there is
  * no table to measure — Getting started standing in its place, or jsdom — the

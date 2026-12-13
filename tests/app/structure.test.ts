@@ -409,7 +409,6 @@ describe('the shape of the source tree', () => {
   it('lets nothing scroll that a dwell cannot scroll', () => {
     const SCROLLED_BY: Record<string, string> = {
       '.text-display': 'BoxScroll, inside its right edge',
-      '.heard-text': 'BoxScroll, inside its right edge',
       '.grid-wrapper': 'the two arrows over the grid',
       '.scroll-row-inner': 'ScrollRow’s arrows',
       '.scroll-pane-inner': 'ScrollPane’s controls above and below',
@@ -516,12 +515,10 @@ describe('the shape of the source tree', () => {
     expect(rule('.caret-field:focus'), 'a field shows no focus once the ring is gone').toMatch(
       /border-color: *var\(--accent\)/,
     )
-    // **The two boxes say nothing about focus at all** — no ring, no line along
-    // the foot. Focus is always in one of them, and Spero asked for them plain.
-    for (const box of ['.text-display', '.heard-text']) {
-      expect(rule(`${box}:focus-visible`), `${box} still wears the ring`).toMatch(/outline: *none/)
-      expect(rule(`${box}:focus`), `${box} still says focus`).toBe('')
-    }
+    // **The message box says nothing about focus at all** — no ring, no line
+    // along the foot. Focus is always in it, and Spero asked for it plain.
+    expect(rule('.text-display:focus-visible'), 'the box still wears the ring').toMatch(/outline: *none/)
+    expect(rule('.text-display:focus'), 'the box still says focus').toBe('')
   })
 
   /**
@@ -552,11 +549,9 @@ describe('the shape of the source tree', () => {
   /**
    * **How tall a box may get is one number, not two.**
    *
-   * The message box and the heard box are held to one height by measurement —
-   * see `topbar.tsx` — and a pair kept equal that way but capped by two numbers
-   * would come apart at exactly the point one of them filled up. Even the clamp
-   * that halves their share of a short screen while they are stacked is written
-   * as a clamp *on* the cap rather than as a second value for it.
+   * The message box grows by measurement — see `topbar.tsx` — up to a cap, and
+   * anything else that has to stop where it stops asks for the same token
+   * rather than writing the height out again.
    *
    * Restated rather than derived is the `--edit-bar-inset` story, where a padding
    * grew and the strip that had to match it stayed where it was, 20px below the
@@ -578,8 +573,9 @@ describe('the shape of the source tree', () => {
    *
    * `topbar.tsx` asks the question in JavaScript, because the two controls it
    * gates are not cheap to mount and hide — each builds the device's voice list.
-   * The stylesheet asks it again for listen mode, where the question is whether
-   * the heard box can sit beside the message rather than above it.
+   * The stylesheet asked it again for the question box, which stood beside the
+   * message on a wide screen; it asks it nowhere now, and any rule that asks it
+   * again has to ask it at the same width.
    *
    * Two answers to one question would mean a band of widths where the app has
    * decided the screen is wide for one purpose and narrow for another, which is
@@ -597,7 +593,6 @@ describe('the shape of the source tree', () => {
     // or a width with an orientation — are about the bars giving up arrows on a
     // phone, which is a different question with a different answer.
     const inCss = [...css.matchAll(/@media \(min-width: (\d+)px\) \{/g)].map(m => m[1])
-    expect(inCss, 'the stylesheet no longer has a wide-screen rule').not.toEqual([])
     for (const width of inCss) {
       expect(width, 'the stylesheet and the topbar disagree about a wide screen').toBe(inCode)
     }

@@ -295,11 +295,14 @@ for (const [width, height] of [
 ]) {
   test(`keeps every control inside the card, none sharing a rest, at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height })
+    // A key for suggested answers, so their control is drawn after Speak too.
+    await page.addInitScript(() => localStorage.setItem('peri_reply', 'sk-ant-test'))
     await openBoard(page)
     for (const mode of ['speaking', 'editing']) {
       if (mode === 'editing') await page.locator('.autospeak-toggle').dispatchEvent('click')
       // Words in the box, so Speak — or Save and Speak — is drawn at the end of the line.
       await page.locator('.text-display').fill('Could you open the window a little, please?')
+      await expect(page.locator('.suggest-btn'), `${mode}: no suggest control to measure`).toBeVisible()
       const { outside, crowded, offCentre, narrow, onTop } = await page.evaluate(() => {
         const card = document.querySelector('.message-wrap')!.getBoundingClientRect()
         const modes = document.querySelector('.tools-modes')!.getBoundingClientRect()
@@ -782,12 +785,10 @@ test('pauses on the left edge of the phrase table, and no longer in the row of c
   await expect(page.locator('.rest-edge')).toHaveText('')
 })
 
-// **Every prompt in the two boxes is one line on any screen** — measured in
-// the prompt's own font against the room inside it, on the narrowest phone,
-// where the message box's prompt is set a step smaller to fit. The
-// question box's two are measured both, since which shows depends on whether
-// the microphone is listening, and here it never starts.
-test('fits every prompt in the boxes on one line at 320px', async ({ page }) => {
+// **Every prompt in the box is one line on any screen** — measured in the
+// prompt's own font against the room inside it, on the narrowest phone, where
+// the message box's prompt is set a step smaller to fit.
+test('fits every prompt in the box on one line at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await openBoard(page)
   const fits = (sel: string, prompt?: string) =>
@@ -804,43 +805,10 @@ test('fits every prompt in the boxes on one line at 320px', async ({ page }) => 
   const prompts = [await fits('.text-display')]
   await page.locator('.autospeak-toggle').dispatchEvent('click')
   prompts.push(await fits('.text-display'))
-  await page.locator('.autospeak-toggle').dispatchEvent('click')
-  await page.locator('.listen-toggle').dispatchEvent('click')
-  prompts.push(await fits('.heard-text', 'Say or type a question'), await fits('.heard-text', 'Nothing heard yet'))
   for (const { prompt, width, room } of prompts)
     expect(width, `"${prompt}" is more than a line`).toBeLessThanOrEqual(room)
   expect(prompts.slice(0, 2).map(p => p.prompt)).toEqual(['Choose a phrase', 'Write or choose phrase'])
 })
-
-// **The question's line is inside the message box**, left of the message's on
-// a wide screen and above it on a narrow one.
-for (const [width, beside] of [
-  [1280, true],
-  [390, false],
-] as const) {
-  test(`puts the question's line inside the message box, ${beside ? 'left of' : 'above'} the message's, at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await openBoard(page)
-    await page.locator('.listen-toggle').dispatchEvent('click')
-    const { card, question, message } = await page.evaluate(() => ({
-      card: document.querySelector('.message-wrap')!.getBoundingClientRect().toJSON(),
-      question: document.querySelector('.message-wrap .heard-wrap')!.getBoundingClientRect().toJSON(),
-      message: document.querySelector('.message-wrap .message-line')!.getBoundingClientRect().toJSON(),
-    }))
-    for (const box of [question, message]) {
-      expect(box.left, 'outside the card').toBeGreaterThanOrEqual(card.left - 1)
-      expect(box.right, 'outside the card').toBeLessThanOrEqual(card.right + 1)
-    }
-    if (beside) {
-      expect(question.right, 'not left of the message').toBeLessThanOrEqual(message.left)
-      expect(Math.abs(question.top - message.top), 'not on the same line').toBeLessThan(2)
-    } else {
-      expect(question.bottom, 'not above the message').toBeLessThanOrEqual(message.top)
-    }
-  })
-}
 
 // **On a short screen the emergency bar is a strip 1.5rem tall**, its words
 // on one line at 0.6rem; a tall one keeps the bar as it was, however narrow.

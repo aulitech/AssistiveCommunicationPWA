@@ -63,6 +63,7 @@ import { useHistory } from './use-history'
 import { useComposer } from './use-composer'
 import { useEditor } from './use-editor'
 import { useListen } from './use-listen'
+import { useDictation } from './use-dictation'
 import { TRANSLATED_CATEGORY, TRANSLATED_FILTER, useTranslated, voiceForTranslated } from './use-translated'
 import { SUGGEST_CATEGORY, SUGGEST_FILTER } from './suggestions'
 import { changeCalendar, describeChange } from '../listen/calendar'
@@ -227,7 +228,6 @@ export function TalkScreen({
   const {
     propose: proposeMessage,
     showSaid,
-    holdsSaid,
     saidIn,
     text: message,
     typed,
@@ -246,11 +246,11 @@ export function TalkScreen({
   )
 
   /**
-   * Listen mode: the other half of the conversation — see `use-listen.ts`.
+   * Suggested answers: the other half of the conversation — see `use-listen.ts`.
    *
    * The answers it offers land on the board rather than in the message box, and
-   * one chosen is `propose`d rather than set, so whatever was in the box is one
-   * dwell on Undo away. **Nothing here speaks**, whatever mode the board is in.
+   * one chosen is `propose`d in place of the question, another replacing it in
+   * turn. **Nothing here speaks**, whatever mode the board is in.
    */
   /**
    * The board apologising for itself while a reply is being written — see
@@ -272,15 +272,39 @@ export function TalkScreen({
     replyKey,
     replyModel: settings.replyModel,
     phrases: boardPhrases,
-    // In edit mode — which is how a question is answered — the box is empty
-    // when nothing is written in it; a phrase opened there is words. Outside
-    // it, a phrase auto-speak has just said is not a message being written.
-    messageEmpty: editMode ? draft.text.trim() === '' : message.trim() === '' || holdsSaid,
+    onProblem: flashToast,
     onWaiting: apologise,
   })
+  const { suggest } = listener
+  /**
+   * **Answers to what the box holds** — the control after Speak: the message,
+   * or in edit mode the phrase being written, as it reads rather than as it is
+   * marked up.
+   */
+  const suggestAnswers = useCallback(
+    () => void suggest(stripMarkdown(editMode ? draft.text : message).trim()),
+    [suggest, editMode, draft.text, message],
+  )
+
+  /**
+   * **The microphone, typing what it hears at the caret** — see
+   * `use-dictation.ts`. In whatever box has the caret, in either mode, and
+   * nothing about the board changes when it is turned on or off.
+   */
+  const dictation = useDictation({
+    boxRef: composer.textareaRef,
+    language: settings.language,
+    onProblem: flashToast,
+  })
+  const { on: micOn, toggle: toggleDictation } = dictation
+  // **It says it changed**, as every mode does.
+  const toggleMic = useCallback(() => {
+    flashToast(micOn ? 'Stopped listening' : 'Listening — what it hears is typed where the caret is')
+    toggleDictation()
+  }, [micOn, toggleDictation, flashToast])
 
   /** Whether answers to a question are on their way. */
-  const askingForAnswers = listener.heard.asking
+  const askingForAnswers = listener.asking
 
   /**
    * Whether the board is holding answers, or about to be.
@@ -321,15 +345,13 @@ export function TalkScreen({
    *
    * Somebody has just been spoken to and has a person waiting in front of them;
    * a tab they have to find first spends the seconds this exists to give back.
-   * So the board goes to the answers as they are asked for, and when the
-   * question is done with — the box closed, or nothing came of asking — it goes
-   * back to the tab they were on rather than to Library, a category they had
-   * chosen being where they were working.
+   * So the board goes to the answers as they are asked for, and if nothing
+   * came of asking it goes back to the tab they were on rather than to
+   * Library, a category they had chosen being where they were working.
    *
    * **On the asking, not on there being answers.** The most recent answers are
    * kept after the question has gone, so there being some says nothing about
-   * whether anybody is being asked anything; opening the box again must not
-   * take the board to answers nobody is waiting for.
+   * whether anybody is being asked anything.
    *
    * **Every cell on the board changes underneath a pointer that has not moved**,
    * which is the hazard `holdDwellsUntilMoved` is for: nothing may be chosen
@@ -343,7 +365,7 @@ export function TalkScreen({
         if (current !== SUGGEST_FILTER) beforeAnswers.current = current
         return SUGGEST_FILTER
       })
-    } else if (beforeAnswers.current !== null && (!listener.open || !offering)) {
+    } else if (beforeAnswers.current !== null && !offering) {
       const back = beforeAnswers.current
       beforeAnswers.current = null
       setActiveFilter(current => (current === SUGGEST_FILTER ? back : current))
@@ -353,7 +375,7 @@ export function TalkScreen({
       return
     }
     holdDwellsUntilMoved()
-  }, [askingForAnswers, offering, listener.open])
+  }, [askingForAnswers, offering])
 
   // Emergency has no tab of its own, so it would otherwise be the one set of
   // phrases that could not be exported on its own.
@@ -1232,84 +1254,6 @@ export function TalkScreen({
 
   const toggleEditMode = useCallback(() => setMode(editMode ? 'speak' : 'edit'), [editMode, setMode])
 
-  /**
-   * The microphone, and the one thing it does to the board besides opening the
-   * box above the message.
-   *
-   * **Opening it turns auto-speak off and holds it off** — the board goes into
-   * edit mode, the only other way of working, and the auto-speak control cannot
-   * be rested on until the question closes. Asked for: an answer is built out
-   * of phrases and suggestions in the box and said when it is ready, rather
-   * than each phrase said the moment it is chosen. Speak in edit mode saves as
-   * well, so an answer said is kept as a phrase.
-   *
-   * **Closing it goes back to the mode it opened from** — auto-speak, or edit
-   * mode where somebody was already there — with whatever answer was being
-   * written carried into the message box as leaving edit mode always carries
-   * it. **Auto-speak's control closes it too**, into auto-speak.
-   */
-  const { open: listening, toggle: toggleMic } = listener
-  const { clear: clearMessage } = composer
-  /** The mode the board was in when the question opened, which closing it goes back to. */
-  const modeBeforeListening = useRef<'speak' | 'edit'>('speak')
-  /**
-   * Closes the question, into `mode` — the one it opened from, by the
-   * microphone, or auto-speak, by auto-speak's own control. The answer being
-   * written is carried into the message box, as leaving edit mode always
-   * carries it.
-   */
-  const stopListening = useCallback(
-    (mode: 'speak' | 'edit') => {
-      if (mode === 'speak' && editMode) setMode('speak')
-      // Said in place of what the mode switch says, which it follows.
-      flashToast(mode === 'speak' ? 'Stopped listening — auto-speak on' : 'Stopped listening')
-      holdDwells()
-      toggleMic()
-    },
-    [editMode, setMode, flashToast, toggleMic],
-  )
-  const toggleListen = useCallback(() => {
-    if (listening) {
-      stopListening(modeBeforeListening.current)
-      return
-    }
-    // **A question starts afresh**: the message box is emptied — Undo brings it
-    // back — and so is the phrase being written, so the answer is not written
-    // onto the end of something else. Please goes: an answer is said as it is.
-    modeBeforeListening.current = editMode ? 'edit' : 'speak'
-    clearMessage()
-    if (editMode) startNew()
-    else setMode('edit', false)
-    if (settings.please) update({ please: false })
-    flashToast('Listening — auto-speak is off until you stop')
-    // The question's card opens above the message's on a narrow screen and
-    // beside it on a wide one, and either way the message card — and the
-    // microphone in its row — moves out from under the pointer that rested on it.
-    holdDwells()
-    toggleMic()
-  }, [
-    listening,
-    stopListening,
-    editMode,
-    settings.please,
-    setMode,
-    clearMessage,
-    startNew,
-    update,
-    toggleMic,
-    flashToast,
-  ])
-
-  /**
-   * **Auto-speak's control, while a question is open, stops listening and turns
-   * auto-speak on** — the one way out of answering that also says how to carry
-   * on. Otherwise it moves between the two ways of working, as it always has.
-   */
-  const toggleAutoSpeak = useCallback(() => {
-    if (listening) stopListening('speak')
-    else toggleEditMode()
-  }, [listening, stopListening, toggleEditMode])
-
   // **Please says it changed**, as every mode does.
   const togglePlease = useCallback(() => {
     update({ please: !settings.please })
@@ -1318,10 +1262,13 @@ export function TalkScreen({
 
   // Anything part-way through when rest begins would otherwise complete after
   // it, which is the one thing resting is supposed to prevent.
+  // The microphone goes off with it: a board doing nothing is not listening.
+  const { turnOff: micOff } = dictation
   const toggleRest = useCallback(() => {
     cancelAllDwells()
+    micOff()
     setResting(r => !r)
-  }, [])
+  }, [micOff])
 
   const sayMessage = useCallback(
     (words: string) => {
@@ -1608,8 +1555,7 @@ export function TalkScreen({
                 <Topbar
                   composer={composer}
                   editMode={editMode}
-                  onToggleEdit={toggleAutoSpeak}
-                  answering={listening}
+                  onToggleEdit={toggleEditMode}
                   menuOpen={menuOpen}
                   onToggleMenu={() => setMenuOpen(o => !o)}
                   keyboardOpen={keyboardOpen}
@@ -1622,7 +1568,9 @@ export function TalkScreen({
                   onCopy={handleCopy}
                   onPasted={reportPaste}
                   listener={listener}
-                  onToggleListen={toggleListen}
+                  onSuggest={suggestAnswers}
+                  dictation={dictation}
+                  onToggleMic={toggleMic}
                   presenting={presenting}
                   onTogglePresenting={togglePresenting}
                   onTogglePlease={togglePlease}
@@ -1676,14 +1624,14 @@ export function TalkScreen({
                     showingTranslated
                       ? 'Nothing translated yet. Set a spoken language in Settings, and what you say in it is kept here.'
                       : showingSuggestions
-                        ? listener.heard.asking
+                        ? listener.asking
                           ? 'Thinking of some answers…'
                           : 'No answers came back. Try asking again.'
                         : undefined
                   }
                   // The wait stands where the answers will, which is the whole reason
                   // the tab appears before they do.
-                  busy={showingSuggestions && listener.heard.asking}
+                  busy={showingSuggestions && listener.asking}
                   canArrange={canArrange}
                   narrowed={Boolean(filterWord)}
                   open={

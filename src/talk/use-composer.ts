@@ -125,13 +125,11 @@ export function useComposer({
   /**
    * Put something in the box that the user did not type.
    *
-   * The one caller is a suggested reply — see `listen/suggest.ts` — and what
-   * makes that safe is not here: **the control refuses to run at all while the
-   * box has something in it**, because this box's undo is a one-step toggle
-   * rather than a stack and could not walk back past a suggestion. So this is
-   * `setText` with the caret put at the end, and it is a named thing only so
-   * that the one rule about it has somewhere to live. **It never speaks**,
-   * whatever mode the board is in.
+   * The one caller is a suggested answer — see `listen/suggest.ts` — which goes
+   * **in place of what the box holds**, the question it answers: another answer
+   * chosen replaces it in turn. So this is `setText` with the caret put at the
+   * end, and it is a named thing only so that the one rule about it has
+   * somewhere to live. **It never speaks**, whatever mode the board is in.
    */
   const propose = useCallback((suggestion: string, blankAt = -1) => {
     setTextState(suggestion)
@@ -256,12 +254,6 @@ export function useComposer({
     typed,
     showUndo,
     canClear: Boolean(text) || history.length > 0,
-    /**
-     * The box holds only what auto-speak just said, untouched — something said
-     * already rather than a message being written, so it does not count as one
-     * where a half-written message would hold something back.
-     */
-    holdsSaid,
     /** The language what the box holds already is, while it holds a phrase said from Translations. */
     saidIn: holdsSaid ? shown.alreadyIn : undefined,
     textareaRef,

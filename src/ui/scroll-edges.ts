@@ -40,13 +40,7 @@ export interface ScrollEdges {
   movedAt: () => number
 }
 
-/**
- * `mounted` is for an element that is not always there — the heard box exists
- * only while listen mode is open. The listeners are attached when the hook first
- * runs, and a ref read then is empty; passing whatever says the element is on
- * screen attaches them again once it is.
- */
-export function useScrollEdges(ref: RefObject<HTMLElement | null>, mounted: unknown = true): ScrollEdges {
+export function useScrollEdges(ref: RefObject<HTMLElement | null>): ScrollEdges {
   const [canUp, setCanUp] = useState(false)
   const [canDown, setCanDown] = useState(false)
   const moved = useRef(0)
@@ -76,7 +70,7 @@ export function useScrollEdges(ref: RefObject<HTMLElement | null>, mounted: unkn
       el.removeEventListener('scroll', onScroll)
       ro.disconnect()
     }
-  }, [ref, update, mounted])
+  }, [ref, update])
 
   const nudge = useCallback((dy: number) => ref.current?.scrollBy({ top: dy, behavior: 'smooth' }), [ref])
   const toTop = useCallback(() => ref.current?.scrollTo({ top: 0, behavior: 'smooth' }), [ref])

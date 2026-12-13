@@ -551,40 +551,11 @@ export const KeyboardIcon = () => (
 )
 
 /**
- * Listen mode: a question mark, for what the box above the message holds.
- *
- * It was a microphone, which says how the words arrive rather than what they
- * are — and they do not only arrive that way: the box takes a question typed as
- * readily as one heard, which is what its prompt says. A microphone also said
- * *this is recording*, which a question mark does not; what the browser does
- * with the audio is said where every disclosure here is made — Settings, the
- * guide and the privacy policy — as it always was.
- *
- * Drawn in the family's stroke rather than as a font's glyph, so it sits at the
- * weight of the modes beside it. The dot is filled: at 1.2rem a round cap alone
- * reads as a speck rather than as half the mark.
- */
-export function QuestionIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 8.5a4 4 0 1 1 6.2 3.34c-1.3.86-2.2 1.66-2.2 3.16" />
-      <circle cx="12" cy="19.4" r="1.3" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-/**
- * A microphone. The glyph everybody already reads as *this is recording* — the
- * presentation window's control that mixes in the room's sound — and why it is
- * not the control that opens the question box, which takes a typed question as
- * readily as a heard one.
+ * A microphone. The glyph everybody already reads as *this is recording* —
+ * the control that types what it hears at the caret, and the presentation
+ * window's that mixes in the room's sound. It was a question mark on the first
+ * while that opened a box of its own for a question; a microphone says what it
+ * does now, which is listen.
  */
 export function MicIcon() {
   return (

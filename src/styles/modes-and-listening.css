@@ -1,4 +1,4 @@
-/* The card's row of controls, the modes and Rest, and listen mode: the question card, its tools, and the pair of cards on a wide screen.
+/* The card's row of controls, the modes and Rest, and the line the words are written on.
 
    One of the stylesheet's parts, imported by `index.css` in its place. **Order
    is load-bearing**: the files are the stylesheet in the order it was written,
@@ -20,19 +20,8 @@
   display: flex;
 }
 
-/* **The lines the words are written on**, inside the card: the question's,
-   while listen mode is open, and the message's. Wrapping is what lets one rule
-   lay them out both ways — the question takes a whole line to itself and the
-   message falls under it, until the wide-screen rule below puts them on one
-   line together, the question on the left.
- *
- * The gutter between them, side by side, is **2rem, a target-separation number
- * rather than a spacing one** — both boxes are dwell targets, and a gaze
- * crossing from the question to the answer must not catch the wrong one on the
- * way. Stacked, three-quarters of a rem, as between every other line in the
- * card. Top-aligned rather than stretched: both boxes grow with what is in
- * them, and a message box stretched to the height of the question beside it
- * would be a box sized by somebody else's words. */
+/* **The line the words are written on**, inside the card. A wrapper of its
+   own, so the rule over it is drawn on one element. */
 .message-lines {
   display: flex;
   flex-wrap: wrap;
@@ -53,8 +42,7 @@
    with Speak right after its last word — `.after-text`, below. Under the row
    of controls, which is on top. The box's own inline
    padding is tightened here, since the slot stands beside it. */
-.message-line,
-.heard-line {
+.message-line {
   --box-pad-x: 0.35rem;
   display: flex;
   align-items: flex-end;
@@ -62,8 +50,7 @@
   padding: 0 0.6rem;
 }
 
-.message-line > .topbar-clear,
-.heard-start {
+.message-line > .topbar-clear {
   flex: none;
   display: flex;
   justify-content: center;
@@ -79,8 +66,7 @@
  *
  * **A narrow card stacks it**: the modes on a line of their own, centred, and
  * the clipboard and the values under them at either end. Asked of the card's
- * own width rather than the screen's, since the card narrows when the question
- * opens beside it. The gaps are target-separation numbers: each control carries
+ * own width rather than the screen's. The gaps are target-separation numbers: each control carries
  * an invisible area 6px past its edges (`.in-card::before`), so two closer than
  * 12px share a rest — 1.25rem across, 0.75rem between the modes and between
  * lines. `e2e/layout.spec.ts` measures it. */
@@ -174,197 +160,11 @@
   }
 }
 
-/* The question's line: somebody else's words, inside the message card. Above
-   the message's line on a narrow screen and left of it on a wide one — see the
-   wide-screen rule below. */
-.heard-wrap {
-  /* The microphone's height, so every control in either card is the one size. */
-  --heard-tool: 2rem;
-
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  /* A whole line, so the message box falls underneath it. The wide-screen rule
-     below is the one place that changes. `min-width: 0` because a textarea will
-     not shrink below the width its `cols` implies without it, and there it is
-     asked to. */
-  flex: 1 1 100%;
-  min-width: 0;
-  /* **Like the message's**, with its tools inside along the bottom, and no
-     ground or edge of its own. */
-  border-radius: 1.25rem;
-}
-
-.heard-text {
-  /* The message box's twin: the same floor, the same padding, the same cap. The
-     two are held to one height by measurement — see `topbar.tsx` — and these are
-     what decide the height they are held to when neither is measurable, which is
-     every box before its first paint and every box under jsdom. Written as the
-     same numbers rather than as smaller ones, because two boxes set in the same
-     type and made the same height that still started their first line a quarter
-     of a rem apart would look like a mistake nobody could name. */
-  min-height: 3.5rem;
-  max-height: var(--box-max-height);
-  padding: var(--box-pad-y) var(--box-pad-x);
-  /* The card has the ground; the box has none, and no edge. */
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  /* **The same type as the message box**, and held to it by a test. These are
-     two boxes of somebody's speech read side by side at arm's length or more, and
-     setting the question smaller than the answer made a hierarchy out of what is
-     really two halves of one conversation — the question is the half the person
-     using the board did not write and has the most trouble following. The padding
-     stays tighter, which is a question of how much room the box takes rather than
-     of how the words in it are set. */
-  font-size: 1.35rem;
-  font-weight: 500;
-  font-family: var(--font);
-  line-height: 1.4;
-  color: var(--text);
-  resize: none;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  overflow-y: auto;
-  position: relative;
-}
-
-/* **Stacked, the pair is spending one screen's height between them.** They are
-   the same height as each other now, so a third of a short screen each is
-   two-thirds of it spent on a topbar, with the board somebody is answering from
-   in what is left. A fifth each while the question is on screen, which is the
-   share the question alone used to get.
-
-   A clamp on top of the shared cap rather than a second value for it: written
-   out again, the two would come apart, and the cap is already a number this app
-   only says once. The wide-screen rule below takes the clamp off, the pair
-   spending width there instead.
-
-   Selectors that can only match while the question is on screen, rather than a
-   class saying so — the heard box being in the document *is* the condition. */
-.heard-wrap .heard-text,
-.heard-wrap ~ .message-line .text-display {
-  max-height: min(var(--box-max-height), 20dvh);
-}
-
-/* **Nothing on the question box moves while the microphone listens.** The
-   line along its foot pulsed; Spero asked for the box to be plain, and the
-   listen toggle is lit while the box is open. */
-
-/* No scrollbar, the same as the message box and for the same reason: the two are
-   one box in two places, and a gutter that comes and goes on one of them changes
-   the width the text wraps at — which changes the height, which is measured. */
-.heard-text { scrollbar-width: none; }
-.heard-text::-webkit-scrollbar { display: none; }
-
-/* The microphone is open — said on the card's edge, `.heard-wrap:has(…)`. Not a
-   flash and not a pulse: the pointer is somebody's gaze, and something that
-   moves in the corner of an eye aims it. */
-
-/* No key it can use, so the box holds what to do about that rather than a
-   question — see `KEY_NOTICE`. Muted and at the ordinary size rather than a
-   question's, because it is the box talking rather than anybody in the room —
-   and because at a question's size it ran past the box's cap on every screen,
-   and a notice somebody has to scroll by dwell to finish is one they do not. */
-.heard-text.is-notice {
-  color: var(--text-muted);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-/* What the question says in the reader's own language, under the words that
-   were said — the shape the Translations tab uses. */
-
-.heard-error {
-  margin: 0;
-  padding: 0 0.7rem;
-  font-size: 0.85rem;
-  color: var(--danger);
-}
-/* A ground each, rather than one pill around all three. They sit *on* a border
-   now, and a control painted on one with nothing behind it shows the border and
-   the words through — the reason `.topbar-modes` is opaque. One pill would have
-   to be twelve rem wide to hold the two rem between them, which is more than the
-   narrower pane the wide-screen split gives this box. */
-.heard-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--heard-tool);
-  height: var(--heard-tool);
-  padding: 0;
-  border: none;
-  border-radius: 0.6rem;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.heard-btn svg {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-.heard-btn[aria-disabled='true'] {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-/* Ask, drawn as Speak is — filled in the accent, and grey when it cannot be
-   used — since it is to the question what Speak is to the message. */
-.heard-btn.is-primary {
-  background: var(--accent);
-  color: var(--bg);
-}
-.heard-btn.is-primary[aria-disabled='true'] {
-  background: var(--card-edge);
-  color: var(--text-muted);
-}
-
-/* ── Listen mode on a wide screen ── */
-/* The question beside the answer rather than above it, taking 35% of the box's
-   width to the message's 65%, with the wrapper's 2rem gutter between them.
- *
- * **What it buys is the board's height.** Stacked, opening listen mode pushes
- * the grid down by the whole of the heard box and the tools under it — which is
- * a row of phrases on a short screen, and on any screen it is the surface
- * somebody is actually speaking from. A wide screen has width nobody is using
- * and no height to spare, so the question goes beside the answer and the grid
- * keeps its rows.
- *
- * **The message's line moves when the question opens** — narrower beside it,
- * lower under it — which is why opening or closing it holds the dwells.
- *
- * The same width `topbar.tsx` calls `WIDE_ENOUGH`, and one number on purpose:
- * both ask whether the top of the screen has width to spare beyond the message.
- * `tests/app/structure.test.ts` holds the two together. */
-@media (min-width: 1100px) {
-  .heard-wrap {
-    flex: 35 1 0;
-  }
-
-  .message-lines > .message-line {
-    flex: 65 1 0;
-  }
-
-  /* Taller here, because the reason it was short has gone. Stacked, the two
-     boxes spend the same vertical room and a question grown to a third of the
-     screen would leave nothing to answer from; side by side they spend width
-     instead. Capped so that the whole column — the box, the gap under it and
-     the row of tools — ends exactly where the message box alone could, which is
-     what makes opening listen mode here cost the board no height at all. It has
-     to be capped by something: there are no dwell controls on this box, so
-     whatever scrolls out of it is out of reach of the person reading it. What
-     the column holds below the box is the half of the tools that hangs past its
-     border, the rest of them being on it. */
-  /* Side by side the pair spends width rather than height, so the clamp on a
-     short screen's share comes off and both go back to the shared cap. */
-  .heard-wrap .heard-text,
-  .heard-wrap ~ .message-line .text-display {
-    max-height: var(--box-max-height);
-  }
-}
+/* **The microphone is on**, lit as every mode is — and brighter while sound
+   is coming in, which is later than the microphone being turned on: the
+   browser asks first. No pulse: the pointer is somebody's gaze, and a thing
+   that moves in the corner of an eye aims it. */
+.listen-toggle.active:not(.is-hearing) { opacity: 0.75; }
 
 /* The language and the voice, in the end group before the actions — values set
    once and left, with their faces the values themselves. */
@@ -538,7 +338,7 @@
    dimmed. The gold edge says it; the board is left exactly as it is, since
    reading it is most of why somebody rests. */
 
-/* **Speak right after the last word**, and Ask after the question's — see
+/* **Speak right after the last word**, and suggested answers after it — see
    `ui/after-text.tsx`. The copy of the box it measures with is laid out
    exactly as the box is and never seen; the control is placed where the empty
    space at the end of the copy landed, and shown once it has been. Above the
