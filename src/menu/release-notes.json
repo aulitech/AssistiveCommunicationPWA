@@ -1,5 +1,28 @@
 [
   {
+    "version": "11.13.0",
+    "date": "2026-12-13",
+    "commits": [
+      {
+        "subject": "The microphone types at the caret, and suggested answers come after Speak",
+        "body": [
+          {
+            "text": "The question box is gone as a mode of its own. The microphone in its place types what it hears wherever the caret is — the message box, or another field that has it — replacing a selection, on until it is turned off, deaf while Peri speaks, and off with a toast when the browser refuses it or keeps ending at once. It needs no Anthropic key and changes no mode, empties nothing and leaves please alone."
+          },
+          {
+            "text": "Suggest answers is a control after Speak (after Save and Speak in edit mode), drawn once there are words and a reply key that works. It asks about what the box holds, only when rested on; a chosen answer goes in place of the question, and another swaps it in."
+          },
+          {
+            "text": "AfterText now counts what it draws rather than the truthiness of its children: with two children, [false, false] read as drawn, so Save going from under the pointer held nothing and a rest on the box wiped the mark on a phrase just saved."
+          },
+          {
+            "text": "The Settings row, the guide and the privacy policy say the same of it."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.12.0",
     "date": "2026-12-03",
     "commits": [
