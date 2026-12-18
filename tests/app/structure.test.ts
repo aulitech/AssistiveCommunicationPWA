@@ -24,7 +24,7 @@ const LAYERS: string[][] = [
   ['core'], //            what Peri knows and keeps
   ['ui'], //              the shared controls
   ['translate'], //       words into other words, before anything says them
-  ['voice', 'sync', 'listen'], // the three that talk to something outside this device
+  ['voice', 'sync', 'listen', 'remote'], // the four that talk to something outside this device
   ['menu'], //            the panel that slides down
   ['talk', 'signin', 'legal'], // the three screens
   ['.'], //               App and main, which reach anything
@@ -153,10 +153,10 @@ describe('the shape of the source tree', () => {
    * Neither half of that is visible in a diff. Both are checked here.
    */
   describe('what the server is allowed to take from the app', () => {
-    it('lets the wire format stand alone', () => {
-      const wire = readFileSync(resolve(SRC, 'core/envelope.ts'), 'utf8')
+    it.each(['core/envelope.ts', 'core/invitation.ts'])('lets %s stand alone', file => {
+      const wire = readFileSync(resolve(SRC, file), 'utf8')
       const imports = [...wire.matchAll(IMPORT)].map(m => m[1])
-      expect(imports, 'the wire format must import nothing — see the function').toEqual([])
+      expect(imports, 'what a function takes must import nothing — see the function').toEqual([])
     })
 
     it('takes the wire format and nothing else', () => {
@@ -164,7 +164,8 @@ describe('the shape of the source tree', () => {
         .filter(path => /\.tsx?$/.test(path))
         .flatMap(path => [...readFileSync(path, 'utf8').matchAll(IMPORT)].map(m => m[1]))
         .filter(spec => spec.includes('/src/'))
-      expect(reached).toEqual(['../../src/core/envelope'])
+      // Each function its own: synchronizing's envelope, and remote help's invitation.
+      expect(reached.sort()).toEqual(['../../src/core/envelope', '../../src/core/invitation'])
     })
   })
 

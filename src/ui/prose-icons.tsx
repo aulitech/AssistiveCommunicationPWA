@@ -65,6 +65,10 @@ import {
   TrashIcon,
   RedoIcon,
   UndoIcon,
+  RemoteHelpIcon,
+  ShareScreenIcon,
+  ControlIcon,
+  EndSessionIcon,
 } from './icons'
 
 /**
@@ -128,6 +132,10 @@ export const PROSE_ICONS: Record<string, () => React.ReactElement> = {
   ticked: TickIcon,
   show: EyeIcon,
   hide: EyeOffIcon,
+  'remote-help': RemoteHelpIcon,
+  'share-screen': ShareScreenIcon,
+  control: ControlIcon,
+  'end-session': EndSessionIcon,
 }
 
 /**
@@ -189,4 +197,8 @@ export const PROSE_ICON_NAMES: Record<string, string> = {
   ticked: 'Ticked',
   show: 'Show',
   hide: 'Hide',
+  'remote-help': 'Remote help',
+  'share-screen': 'Share screen',
+  control: 'Control',
+  'end-session': 'End session',
 }

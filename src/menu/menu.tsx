@@ -18,6 +18,8 @@ import { BackupPanel } from './backup-panel'
 import { HelpPanel } from './help-panel'
 import { CastPanel } from './cast-panel'
 import { ReleaseNotesPanel } from './release-notes-panel'
+import { RemotePanel } from './remote-panel'
+import type { Host } from '../remote/use-host'
 import {
   AliasesIcon,
   BackIcon,
@@ -25,6 +27,7 @@ import {
   CastIcon,
   HelpIcon,
   NotesIcon,
+  RemoteHelpIcon,
   SettingsIcon,
   SignOutIcon,
 } from '../ui/icons'
@@ -117,10 +120,10 @@ function ConfirmSignOut({
   )
 }
 
-type PanelView = 'menu' | 'settings' | 'aliases' | 'backup' | 'cast' | 'help' | 'notes'
+type PanelView = 'menu' | 'settings' | 'aliases' | 'backup' | 'cast' | 'remote' | 'help' | 'notes'
 
 /** The panels that fill the screen rather than hanging from the top of it. */
-const TALL_VIEWS: PanelView[] = ['settings', 'backup', 'cast', 'help', 'notes']
+const TALL_VIEWS: PanelView[] = ['settings', 'backup', 'cast', 'remote', 'help', 'notes']
 
 /**
  * How long the menu is deaf to a dwell after one of its items closes.
@@ -155,6 +158,7 @@ export function TopPanel({
   onPictureChange,
   onForgetConversation,
   onOpenIntroduction,
+  remote,
 }: {
   open: boolean
   user: User
@@ -182,7 +186,10 @@ export function TopPanel({
   onForgetConversation: () => void
   /** Opens Getting started, which stands where the board is — so the screen does it. */
   onOpenIntroduction: () => void
+  /** Remote help, which the screen holds: a session goes on after this panel closes. */
+  remote: Host
 }) {
+  const { settings } = useSettings()
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
 
   const handleSignOut = useCallback(() => {
@@ -296,6 +303,7 @@ export function TopPanel({
               />
             )}
             {view === 'cast' && <CastPanel />}
+            {view === 'remote' && <RemotePanel host={remote} />}
             {view === 'help' && <HelpPanel />}
             {view === 'notes' && <ReleaseNotesPanel />}
           </>
@@ -329,6 +337,16 @@ export function TopPanel({
               disabled={guarded}
               onSelect={() => setView('cast')}
             />
+            {/* Off in Settings, it is not here at all — see `remoteHelp`. */}
+            {settings.remoteHelp && (
+              <NavItem
+                icon={<RemoteHelpIcon />}
+                label="Remote help"
+                sublabel="Somebody elsewhere sees your screen and helps"
+                disabled={guarded}
+                onSelect={() => setView('remote')}
+              />
+            )}
             <NavItem
               icon={<HelpIcon />}
               label="Help"

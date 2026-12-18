@@ -64,6 +64,8 @@ import { useComposer } from './use-composer'
 import { useEditor } from './use-editor'
 import { useListen } from './use-listen'
 import { useDictation } from './use-dictation'
+import { useHost } from '../remote/use-host'
+import { RemoteBar, RemoteQuestions } from './remote-bar'
 import { TRANSLATED_CATEGORY, TRANSLATED_FILTER, useTranslated, voiceForTranslated } from './use-translated'
 import { SUGGEST_CATEGORY, SUGGEST_FILTER } from './suggestions'
 import { changeCalendar, describeChange } from '../listen/calendar'
@@ -297,6 +299,22 @@ export function TalkScreen({
     onProblem: flashToast,
   })
   const { on: micOn, toggle: toggleDictation } = dictation
+
+  /**
+   * **Remote help** — see `remote/use-host.ts`. Held here rather than in the
+   * menu, since a session goes on after the panel that started it closes. What
+   * it has to say — a refusal, an ending — goes in the toast.
+   */
+  // Their name only — never their email, which would go to the server and the helper.
+  const remote = useHost({ user: user.name || 'Someone', onNote: flashToast })
+  // Turned off in Settings, nothing goes on: an invitation is cancelled, a session ended.
+  const { phase: remotePhase } = remote.state
+  const { cancel: cancelRemote, end: endRemote } = remote
+  useEffect(() => {
+    if (settings.remoteHelp || remotePhase === 'idle') return
+    if (remotePhase === 'connecting' || remotePhase === 'connected') endRemote()
+    else cancelRemote()
+  }, [settings.remoteHelp, remotePhase, cancelRemote, endRemote])
   // **It says it changed**, as every mode does.
   const toggleMic = useCallback(() => {
     flashToast(micOn ? 'Stopped listening' : 'Listening — what it hears is typed where the caret is')
@@ -1517,6 +1535,9 @@ export function TalkScreen({
             speaking && 'is-speaking',
           )}
         >
+          {/* Remote help's bar: who is helping, who has control, and the
+              user's own controls for it — see `remote-bar.tsx`. */}
+          <RemoteBar host={remote} />
           {newVersion.offered && (
             <div className="update-offer" role="status">
               <p>A new version of Peri is ready. Updating reloads Peri, so finish what you are saying first.</p>
@@ -1692,7 +1713,12 @@ export function TalkScreen({
               setMenuOpen(false)
               setIntroducing(true)
             }}
+            remote={remote}
           />
+
+          {/* Letting a helper in closes the menu, which fills the screen: the bar
+              saying who is helping, and the board they came to help with, are under it. */}
+          <RemoteQuestions host={remote} onLetIn={() => setMenuOpen(false)} />
 
           {/* Portalled and fixed, so it is above a panel as well as above the
               board — every field in the app is one it has to be able to type

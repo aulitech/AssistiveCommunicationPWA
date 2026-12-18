@@ -27,6 +27,8 @@ import { LegalPage } from './legal/legal-page'
 import { TalkScreen } from './talk/talk'
 import { PresentationPage } from './talk/presentation'
 import { PRESENTATION_PATH } from './talk/use-presentation'
+import { HelperPage } from './talk/helper-page'
+import { HELPER_PATH } from './core/invitation'
 import { ErrorBoundary } from './talk/error-boundary'
 
 export default function App() {
@@ -141,6 +143,10 @@ export default function App() {
           // Read through the same board as the Peri that opened it, so its
           // picture and its dwell times are this person's.
           <PresentationPage />
+        ) : window.location.pathname === HELPER_PATH ? (
+          // Remote help's other end: somebody helping, from a link — see
+          // `talk/helper-page.tsx`. No account and no board of its own.
+          <HelperPage />
         ) : user ? (
           <TalkScreen user={user} onSignOut={handleSignOut} arrivedBySignIn={signedInHere} />
         ) : (

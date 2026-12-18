@@ -39,6 +39,13 @@
   to = "/.netlify/functions/google-token"
   status = 200
 
+# Remote help's invitations — `netlify/functions/helper.ts`. Above the
+# catch-all for the same reason.
+[[redirects]]
+  from = "/api/helper"
+  to = "/.netlify/functions/helper"
+  status = 200
+
 # Single-page app: there is no router, but a deep link should still land on the
 # app rather than a 404. Netlify serves real files first, so this only catches
 # paths that do not exist on disk.

@@ -357,6 +357,7 @@ function readSettings(v: unknown): Settings | undefined {
     please: typeof v.please === 'boolean' ? v.please : DEFAULT_SETTINGS.please,
     keyboard: typeof v.keyboard === 'boolean' ? v.keyboard : DEFAULT_SETTINGS.keyboard,
     introduction: typeof v.introduction === 'boolean' ? v.introduction : DEFAULT_SETTINGS.introduction,
+    remoteHelp: typeof v.remoteHelp === 'boolean' ? v.remoteHelp : DEFAULT_SETTINGS.remoteHelp,
     zoom: num(v.zoom, SETTING_LIMITS.zoom, DEFAULT_SETTINGS.zoom),
     // Held to the list this build knows, exactly as `loadSettings` holds it. A
     // file is the more likely of the two to name a model from a later release.
