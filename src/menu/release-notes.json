@@ -1,5 +1,19 @@
 [
   {
+    "version": "11.14.1",
+    "date": "2026-12-18",
+    "commits": [
+      {
+        "subject": "No phrase vanishes under the mouse on an iPad",
+        "body": [
+          {
+            "text": "On an iPad's home-screen app, installed from Chrome, the phrase the mouse went over vanished and never came back: the magnified cell is drawn, and once the pointer left and it could be skipped again, Safari never drew it again. Off-screen skipping was already off for every cell on iOS, but the question was asked of @supports (-webkit-touch-callout: none), which that iPad did not answer. The page is now marked as an iPad or iPhone by main.tsx from what the browser says — deviceOf, the reading Cast already trusts, where an iPad is a Mac that can be touched at more than one point — and no cell skips its drawing there."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.14.0",
     "date": "2026-12-18",
     "commits": [
