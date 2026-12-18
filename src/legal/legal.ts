@@ -206,6 +206,9 @@ export const PRIVACY: ProseDocument = {
         text(
           'Your helper sees only what you turn on, and works Peri only while you have given them control. You can take control back, or end the session, at any time. Turn Remote help off in Settings and it is not in the menu, and nothing is sent.',
         ),
+        text(
+          'On an iPad or an iPhone, remote help is a FaceTime call instead, which Peri only says how to make. Peri sends nothing for it, and nothing of it reaches our server: the call is Apple’s, and Apple’s privacy policy covers it.',
+        ),
       ],
     },
     {
