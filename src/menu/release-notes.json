@@ -1,5 +1,22 @@
 [
   {
+    "version": "11.14.2",
+    "date": "2026-12-18",
+    "commits": [
+      {
+        "subject": "No phrase vanishes under the mouse on an iPad, for real this time",
+        "body": [
+          {
+            "text": "The phrases an iPad lost under the mouse were hidden by Safari's Hide Distracting Items, not lost to drawing. Driven over USB from Web Inspector, a vanished cell had every style a drawn one had and checkVisibility() said it was there, but nothing painted it. With every magnified style switched off it still vanished; with the class renamed it did not. Safari remembers a site's hidden items by their class names, and that iPad had hidden a magnified phrase, so every phrase that took the same classes went the same way. The magnifier's class is is-lens now, never is-magnified."
+          },
+          {
+            "text": "The three changes to off-screen skipping made on the guess that Safari skipped the cell — the magnified cell always drawn, no skipping under -webkit-touch-callout, and the data-apple-touch mark from main.tsx — are taken out again, with their tests."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.14.1",
     "date": "2026-12-18",
     "commits": [
