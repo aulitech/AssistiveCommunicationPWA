@@ -1,5 +1,27 @@
 [
   {
+    "version": "11.14.4",
+    "date": "2026-12-18",
+    "commits": [
+      {
+        "subject": "semver 7.8.6, past its ReDoS advisory",
+        "body": [
+          {
+            "text": "semver below 7.8.6 has a regular expression that a crafted version string can make take a very long time (Dependabot alert 55). It comes in through @netlify/blobs, which the sync function runs, and typescript-eslint; both ask for ^7, so the lockfile alone moves. The 6.x copy Babel uses moves to 6.3.2 with it."
+          }
+        ]
+      },
+      {
+        "subject": "Release notes break a word too long for the column",
+        "body": [
+          {
+            "text": "A commit message is written for a terminal rather than the panel, and Dependabot's carry bare addresses a hundred characters long. On a phone the newest notes, Vite's bump, ran off the side, and the browser check said so. A word longer than the column now breaks where it must."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.14.3",
     "date": "2026-12-18",
     "commits": [
