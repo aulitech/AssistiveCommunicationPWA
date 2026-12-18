@@ -4,8 +4,10 @@
 // where it starts, and where the link to send is.
 
 import { useEffect, useState } from 'react'
-import { PanelButton, ScrollPane } from '../ui/controls'
+import { PanelButton, ProseSections, ScrollPane } from '../ui/controls'
 import type { Host } from '../remote/use-host'
+import { deviceOf } from './cast'
+import { faceTimeReason, faceTimeSections, usesFaceTime } from './facetime'
 
 /** Minutes and seconds until `at`, as `9:41`. */
 function left(at: number, now: number): string {
@@ -14,6 +16,26 @@ function left(at: number, now: number): string {
 }
 
 export function RemotePanel({ host }: { host: Host }) {
+  const device = deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+  return usesFaceTime(device) ? <FaceTimeHelp device={device} /> : <Invitation host={host} />
+}
+
+/** On an iPad or an iPhone, which no web page can share the screen of: FaceTime's steps. */
+function FaceTimeHelp({ device }: { device: 'ipad' | 'iphone' }) {
+  return (
+    <div className="help-panel remote-panel">
+      <ScrollPane className="help-scroller" paneClassName="help-body">
+        <div className="help-measure">
+          <h2 className="help-title">Remote help</h2>
+          <p className="help-text">{faceTimeReason(device)}</p>
+          <ProseSections sections={faceTimeSections(device)} />
+        </div>
+      </ScrollPane>
+    </div>
+  )
+}
+
+function Invitation({ host }: { host: Host }) {
   const { state } = host
   const [now, setNow] = useState(() => Date.now())
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null)

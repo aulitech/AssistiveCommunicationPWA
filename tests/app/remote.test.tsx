@@ -4,7 +4,7 @@
 // then, and that nothing is asked of the server for a connection that cannot be
 // made. The connection itself is the browser tests' and the hand check's.
 
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { $, $$, click, mount, renderApp } from './harness'
 
 const openMenu = () => click($$('.icon-btn').find(b => (b.getAttribute('aria-label') ?? '').includes('menu')))
@@ -47,6 +47,38 @@ describe('remote help', () => {
     // And it is ready to try again.
     expect(button('Invite a helper')).toBeDefined()
     fetched.mockRestore()
+  })
+})
+
+// No web page on an iPad or an iPhone can share the screen, so Peri's session
+// would give a helper a voice and a camera and nothing to see or work. There,
+// the panel says how to do it on FaceTime, and invites nobody.
+describe('remote help on an iPad', () => {
+  const IPAD =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is a FaceTime call, said as steps, with no invitation', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPAD)
+    // jsdom has no maxTouchPoints at all, so it is given one for this test alone.
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true })
+    onTestFinished(() => void delete (navigator as { maxTouchPoints?: number }).maxTouchPoints)
+    renderApp()
+    openMenu()
+    click(nav('Remote help'))
+    const panel = $('.remote-panel')!.textContent
+    expect(panel).toMatch(/On an iPad, Apple lets only FaceTime share the screen/)
+    expect(panel).toMatch(/Share My Screen/)
+    expect(button('Invite a helper')).toBeUndefined()
+  })
+
+  it('is still an invitation on the Mac that says the same, with no touch', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPAD)
+    renderApp()
+    openMenu()
+    click(nav('Remote help'))
+    expect($('.remote-panel')!.textContent).not.toMatch(/FaceTime/)
+    expect(button('Invite a helper')).toBeDefined()
   })
 })
 

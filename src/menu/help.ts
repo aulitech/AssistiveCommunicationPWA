@@ -742,6 +742,9 @@ export const HELP_SECTIONS: ProseSection[] = [
       text(
         'Peri’s site only introduces the two of you: your name, a one-time link and their name, deleted once you let them in or within a quarter of an hour. Sound, video, your screen and control go straight between you, encrypted. Where a network will not allow that, they pass through a relay that cannot read them.',
       ),
+      text(
+        'On an iPad or an iPhone, no web page can share the screen, so remote help there is a FaceTime call instead, and :remote-help: says how: share your screen from the call’s More menu, and they can ask to work it. Peri sends nothing for it.',
+      ),
     ],
   },
   {

@@ -27,6 +27,11 @@ Somebody elsewhere — a family member, a therapist, whoever set Peri up — is 
 - **Nothing covers the bar.** A helper with control can open the menu, which fills the screen, or anything that asks a question — and the first browser run of a session found the menu laid over Take control back. So while a session is on the bar stands above every overlay, and every overlay that reaches the top of the screen starts below it (`data-remote` and `--remote-bar-height`, set by `RemoteBar`, read in `styles/remote.css`). `e2e/remote.spec.ts` holds it.
 - **Letting a helper in closes the menu**, from the answer itself: Remote help fills the screen, and the bar and the board the helper came to help with are under it.
 
+## On an iPad or an iPhone, FaceTime
+
+- **No web page on either can share its screen.** Every browser there is Safari underneath, and Safari gives a page no `getDisplayMedia` at all — so Peri's session would give a helper a voice and a camera, nothing to see, and so nothing to work. FaceTime gives all four: Share My Screen from the call's More menu, and since iOS 18 a helper on an iPhone or iPad can ask to work the screen by its Remote Control button. **So there Remote help is the steps for that** (`menu/facetime.ts`), as Cast is steps — a page cannot start a call's screen sharing — and no invitation is offered. Told apart by `deviceOf`, the reading Cast trusts. Spero asked for it once an iPad could not share Peri.
+- **Peri sends nothing for it**, and the guide and the privacy policy say so: the call is Apple's.
+
 ## What is said where
 
 - **Anything sent anywhere is said in three places that agree**: the *Remote help* row in Settings — which, turned off, takes it out of the menu and ends anything under way — the guide's *Getting help from somebody elsewhere*, and the privacy policy's *Remote help*. What the server keeps is the user's account name (never their email), the code, the helper's name and the two halves of the connection, which carry the addresses each browser can be reached at.
