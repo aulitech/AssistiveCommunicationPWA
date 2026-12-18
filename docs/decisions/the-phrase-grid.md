@@ -5,7 +5,7 @@
 
 The grid is the app's heaviest surface — over two thousand cells, at roughly twenty microseconds each to create. Two things keep it usable, and they solve different halves of the problem:
 
-- **`content-visibility: auto`** on `.phrase-cell` lets the browser skip layout and paint for cells scrolled out of view. That is the browser's half. **Not on an iPad or iPhone**, where Safari lost the phrase under the pointer to it as it was magnified — the first few in a tab, every one from the home screen — so there the window below does the whole job.
+- **`content-visibility: auto`** on `.phrase-cell` lets the browser skip layout and paint for cells scrolled out of view. That is the browser's half.
 - **`core/virtual.ts`** limits how many cells React creates at all. Switching back to the whole table — **All** then, **Library** now — cost ~95ms of pure reconciliation before it and ~12ms after.
 
 The window **grows from the top and is never repositioned by arithmetic**. Rows are not a uniform height — a phrase long enough to wrap three times makes its whole row taller, and about one row in five does — so anything that multiplied a row height by an index would put the grid in the wrong place a fifth of the time. Rendering the first *n* in normal flow cannot.
@@ -35,3 +35,7 @@ Two properties hold it together, and both have mutation-tested guards:
 - **Paused, it is 2rem wide and that gold all the way down at 60%** (`--paused-ground`), the cells showing through, and the table's and the tab's rim take the same gold until it resumes, with *Paused* along it in near-black — white on the gold was under 2:1. It is the one control that answers while paused, and resting on it again resumes.
 - **After either, it answers nothing until the pointer has left it**: it does not move, so a gaze that stayed put would switch straight back.
 - **Nothing else changes while paused** — no word across the screen and nothing dimmed, both of which it had once. The board is what somebody pauses to read.
+
+## The phrase that vanished on an iPad
+
+An iPad lost every phrase the mouse rested on, for good. It was not drawing: driven over USB from Web Inspector, a vanished cell had every style a drawn one had and `checkVisibility()` said it was there, but nothing painted it, and only a copy of the node came back. **Safari's Hide Distracting Items** had it — a site's hidden items are remembered by their class names, and that iPad had hidden a phrase while it was magnified, so every phrase that took the same classes went the same way. With every magnified style switched off it still vanished; with the class renamed it did not. So the class is `is-lens`, and a name that went back to `is-magnified` brings it back on that iPad. Three changes to off-screen skipping (`content-visibility`) went in before this was found, each made on the guess that Safari skipped the cell, and all three were taken out again.

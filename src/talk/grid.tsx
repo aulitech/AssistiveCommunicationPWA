@@ -682,7 +682,7 @@ function useMagnifier(
     const shrink = () => {
       cancelAnimationFrame(frame)
       if (!current) return
-      current.classList.remove('is-magnified')
+      current.classList.remove('is-lens')
       current.style.removeProperty('height')
       current.style.removeProperty('--lens-dx')
       current.style.removeProperty('--lens-dy')
@@ -695,7 +695,8 @@ function useMagnifier(
       // close up under it — to the fraction of a pixel, since `offsetHeight`
       // rounds and a row a pixel taller moves every row under it.
       place.style.height = `${place.getBoundingClientRect().height}px`
-      place.classList.add('is-magnified')
+      // `is-lens` and never `is-magnified` — see `.phrase-place.is-lens`.
+      place.classList.add('is-lens')
       const lens = place.firstElementChild
       if (!(lens instanceof HTMLElement)) return
       // From the place's centre and the lens's own size rather than from where

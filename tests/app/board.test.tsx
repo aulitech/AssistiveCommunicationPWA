@@ -1256,9 +1256,9 @@ describe('the magnified cell', () => {
     renderApp()
     const cell = plainCell()
     fireEvent.pointerOver(cell)
-    expect(place(cell).classList.contains('is-magnified'), 'grown in the event that entered it').toBe(false)
+    expect(place(cell).classList.contains('is-lens'), 'grown in the event that entered it').toBe(false)
     frame()
-    expect(place(cell).classList.contains('is-magnified')).toBe(true)
+    expect(place(cell).classList.contains('is-lens')).toBe(true)
   })
 
   it('goes back when the pointer moves to another, or off the grid', () => {
@@ -1268,10 +1268,10 @@ describe('the magnified cell', () => {
     frame()
     fireEvent.pointerOver(second)
     frame()
-    expect(place(first).classList.contains('is-magnified')).toBe(false)
-    expect(place(second).classList.contains('is-magnified')).toBe(true)
+    expect(place(first).classList.contains('is-lens')).toBe(false)
+    expect(place(second).classList.contains('is-lens')).toBe(true)
     fireEvent.pointerLeave($('.phrase-grid')!)
-    expect(place(second).classList.contains('is-magnified')).toBe(false)
+    expect(place(second).classList.contains('is-lens')).toBe(false)
   })
 
   // Grown with its place, it would stand over somewhere the pointer no longer
@@ -1282,7 +1282,7 @@ describe('the magnified cell', () => {
     fireEvent.pointerOver(cell)
     frame()
     fireEvent.scroll($('.grid-wrapper')!)
-    expect(place(cell).classList.contains('is-magnified')).toBe(false)
+    expect(place(cell).classList.contains('is-lens')).toBe(false)
   })
 
   // Regression guard, from an iPad: grown from 85%, it was smaller than its
@@ -1291,27 +1291,22 @@ describe('the magnified cell', () => {
     const css = stylesheet().replace(/\/\*[\s\S]*?\*\//g, '')
     const grow = css.match(/@keyframes magnify \{([\s\S]*?)\n\}/)![1]!
     expect(grow).not.toMatch(/scale|transform|width|height/)
-    const lens = css.match(/\.phrase-place\.is-magnified > \.phrase-cell \{([^}]*)\}/)![1]!
+    const lens = css.match(/\.phrase-place\.is-lens > \.phrase-cell \{([^}]*)\}/)![1]!
     expect(lens).toMatch(/min-width: *calc\(100% \+/)
     expect(lens).toMatch(/min-height: *calc\(100% \+/)
   })
 
-  // Regression guard, from an iPad: the phrase under the pointer vanished as it
-  // was magnified. A cell may skip its painting, its size held to a placeholder
-  // while it does, and this one is moved out of its place and sized to its words.
-  it('is always drawn, never skipped while the browser thinks it out of view', () => {
-    const css = stylesheet().replace(/\/\*[\s\S]*?\*\//g, '')
-    const lens = css.match(/\.phrase-place\.is-magnified > \.phrase-cell \{([^}]*)\}/)![1]!
-    expect(lens).toMatch(/content-visibility: *visible/)
-  })
-
-  // Regression guard, from an iPad: the lens alone drawn was not enough there —
-  // the first few phrases in Safari still vanished, and every one from the home
-  // screen. On iOS no cell is skipped at all; `e2e/layout.spec.ts` holds the
-  // page being marked as one.
-  it('skips no cell at all on an iPad', () => {
-    const css = stylesheet().replace(/\/\*[\s\S]*?\*\//g, '')
-    expect(css).toMatch(/:root\[data-apple-touch\] \.phrase-cell \{ *content-visibility: *visible/)
+  // Regression guard, from an iPad: Safari's Hide Distracting Items remembered
+  // a magnified phrase by its classes, and hid every phrase that took them —
+  // for good, drawn by nothing. The rule lives in Safari, out of the page's
+  // reach, so the class was renamed; the old name back brings it back there.
+  it('is not called is-magnified, a name an iPad hides', () => {
+    renderApp()
+    const cell = plainCell()
+    fireEvent.pointerOver(cell)
+    frame()
+    expect(place(cell).classList.contains('is-lens')).toBe(true)
+    expect(stylesheet().replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/is-magnified/)
   })
 
   it('is not for a finger, which hovers over nothing', () => {
@@ -1319,7 +1314,7 @@ describe('the magnified cell', () => {
     const cell = plainCell()
     fireEvent.pointerOver(cell, { pointerType: 'touch' })
     frame()
-    expect(place(cell).classList.contains('is-magnified')).toBe(false)
+    expect(place(cell).classList.contains('is-lens')).toBe(false)
   })
 
   it('still says its phrase when rested on', () => {
@@ -1340,7 +1335,7 @@ describe('the magnified cell', () => {
     expect(cell).toMatch(/max-width: 15rem;/)
     expect(cell).toMatch(/white-space: nowrap;/)
     expect(cell).toMatch(/text-overflow: ellipsis;/)
-    const magnified = css.match(/\.phrase-place\.is-magnified \.phrase-cell-text \{([^}]*)\}/)![1]
+    const magnified = css.match(/\.phrase-place\.is-lens \.phrase-cell-text \{([^}]*)\}/)![1]
     expect(magnified).toMatch(/max-width: 30rem;/)
     expect(magnified).toMatch(/white-space: normal;/)
   })
