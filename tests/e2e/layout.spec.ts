@@ -732,6 +732,45 @@ test.describe('the magnified cell', () => {
   })
 })
 
+// Regression guard, from an iPad's home-screen app installed from Chrome: the
+// phrase the mouse went over vanished and never came back. Off-screen skipping
+// (`content-visibility: auto`) is off for every cell there — and it was asked
+// of `@supports (-webkit-touch-callout: none)` before, which that iPad never
+// answered. So the page is marked as an iPad from what the browser says, as
+// Safari on iPadOS says it: a Mac that can be touched at more than one point.
+test.describe('on an iPad', () => {
+  const IPAD =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+  const skipping = (page: import('@playwright/test').Page) =>
+    page
+      .locator('.phrase-cell')
+      .evaluateAll(els => els.filter(e => getComputedStyle(e).contentVisibility !== 'visible').length)
+
+  test.describe('saying it is a Mac it can touch', () => {
+    test.use({ userAgent: IPAD })
+    test('skips no phrase cell, before or after the pointer has been over one', async ({ page }) => {
+      await page.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }),
+      )
+      await openBoard(page)
+      expect(await skipping(page)).toBe(0)
+      await page.locator('.phrase-cell').nth(6).hover()
+      await expect(page.locator('.phrase-place.is-magnified')).toHaveCount(1)
+      await page.mouse.move(5, 5)
+      await expect(page.locator('.phrase-place.is-magnified')).toHaveCount(0)
+      expect(await skipping(page)).toBe(0)
+    })
+  })
+
+  test.describe('and a Mac, which it is not', () => {
+    test.use({ userAgent: IPAD })
+    test('skips what is out of view', async ({ page }) => {
+      await openBoard(page)
+      expect(await skipping(page)).toBeGreaterThan(0)
+    })
+  })
+})
+
 // **Pause is laid over the phrase table's left edge**: 1rem wide, from the
 // panel's top to its foot, taking no room from the grid. A click in the gaps
 // of the message card's row of controls, where it was, does nothing now.
