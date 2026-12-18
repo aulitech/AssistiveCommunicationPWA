@@ -1,5 +1,19 @@
 [
   {
+    "version": "11.15.0",
+    "date": "2026-12-18",
+    "commits": [
+      {
+        "subject": "Remote help on an iPad or an iPhone is a FaceTime call",
+        "body": [
+          {
+            "text": "No web page on an iPad or an iPhone can share its screen — every browser there is Safari underneath, and Safari gives a page no screen capture — so Peri's session gave a helper a voice and a camera and nothing to see or work. There, Remote help now says how to do it on FaceTime instead: Share My Screen from the call's More menu, and the helper asking to work the screen by its Remote Control button, with what that needs (iOS 18, in your contacts, one-to-one, not in the EU). No invitation is offered. The guide and the privacy policy say so, and that Peri sends nothing."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.14.4",
     "date": "2026-12-18",
     "commits": [
