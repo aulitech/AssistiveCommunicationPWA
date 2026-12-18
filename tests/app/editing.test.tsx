@@ -1235,7 +1235,7 @@ describe('choosing while a phrase is open in the box', () => {
     click(other)
     expect(box().value, 'a phrase went into the one open').toBe(text)
     // Not magnified either, while nothing on it is to be chosen.
-    const magnified = () => other.closest('.phrase-place')!.classList.contains('is-magnified')
+    const magnified = () => other.closest('.phrase-place')!.classList.contains('is-lens')
     fireEvent.pointerOver(other)
     act(() => void vi.advanceTimersByTime(20))
     expect(magnified(), 'it was magnified').toBe(false)

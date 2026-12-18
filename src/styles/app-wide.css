@@ -403,7 +403,7 @@
   .emergency-btn.is-held { animation: none !important; }
 
   /* A magnified cell is simply there at its size, without growing into it. */
-  .phrase-place.is-magnified > .phrase-cell { animation: none !important; }
+  .phrase-place.is-lens > .phrase-cell { animation: none !important; }
 
   .signin-spinner,
   .busy-spinner { animation-duration: 2s !important; }

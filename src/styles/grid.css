@@ -144,17 +144,6 @@
   contain-intrinsic-size: auto 72px;
 }
 
-/* **Never skipped on an iPad or iPhone**, marked on the page by `main.tsx`
-   (`data-apple-touch`) from what the browser says. Safari there lost the
-   phrase under the pointer to skipping — the magnified cell is drawn, and
-   once the pointer left and it was skippable again it was never drawn again —
-   the first few at a time in a tab, every one from the home screen. This was
-   asked of `@supports (-webkit-touch-callout: none)` first, and an iPad's
-   home-screen app installed from Chrome went on losing phrases with it there.
-   The window of rendered cells (`core/virtual.ts`) is what keeps the grid
-   light there. */
-:root[data-apple-touch] .phrase-cell { content-visibility: visible; }
-
 /* **The phrase open in the message box carries its tools**, top to bottom:
    the bin against its left edge and the drag pad against its right, each
    glyph by the edge and 1.5rem of the tool between it and the words — see
@@ -229,12 +218,17 @@
 
 /* Magnified, as the Dock does: larger words, given twice the width, over the
    cells around it. `--lens-dx` and `--lens-dy` keep it inside the grid's own
-   edges — see `useMagnifier` in `talk/grid.tsx`. */
-.phrase-place.is-magnified {
+   edges — see `useMagnifier` in `talk/grid.tsx`.
+   **Not `is-magnified`**, which it was called: Safari's Hide Distracting Items
+   remembers what it hid on a site by its class names, and an iPad that had
+   hidden a magnified phrase went on hiding every phrase the mouse rested on,
+   for good — drawn by nothing, though every style said it was there. A rule
+   Safari remembers cannot be reached from the page, so the name changed. */
+.phrase-place.is-lens {
   z-index: 5;
 }
 
-.phrase-place.is-magnified > .phrase-cell {
+.phrase-place.is-lens > .phrase-cell {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -249,15 +243,9 @@
   border-color: var(--accent);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
   animation: magnify 0.12s ease-out;
-  /* **Always drawn.** A cell skips its painting while the browser thinks it
-     out of view (`content-visibility: auto`, above), and its size is held to
-     a placeholder while it does — and this one is moved out of its place and
-     sized to its words. On an iPad the phrase under the pointer vanished as it
-     was magnified: Safari judged it skipped and gave its width as nothing. */
-  content-visibility: visible;
 }
 
-.phrase-place.is-magnified .phrase-cell-text {
+.phrase-place.is-lens .phrase-cell-text {
   font-size: 1.5rem;
   max-width: 30rem;
   white-space: normal;

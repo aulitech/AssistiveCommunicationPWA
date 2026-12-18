@@ -175,7 +175,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 **Root and elsewhere**
 
 - `src/App.tsx` - Which of the three screens is on, and the settings provider. Fifty lines; **it is not where UI work starts**
-- `src/main.tsx` - React entrypoint; imports `src/index.css`, mounts `App` into `#root`, and registers the service worker in production builds. **It marks an iPad or iPhone on the page before anything is drawn** (`data-apple-touch`, from `deviceOf`), so no phrase cell skips its drawing there — asked of `@supports (-webkit-touch-callout: none)` once, which an iPad's home-screen app never answered, and the phrase under the mouse vanished for good
+- `src/main.tsx` - React entrypoint; imports `src/index.css`, mounts `App` into `#root`, and registers the service worker in production builds
 - `src/index.css` - Global CSS entrypoint: the Tailwind CSS v4 import, what Tailwind may scan, and the stylesheet's parts in order
 - `src/styles/` - **The stylesheet, in parts, in the order it was written** — thirteen runs of it cut where a section began, each saying what is in it, and `introduction.css`, `presentation.css`, `stop.css`, `link-fields.css` and `release-notes.css` after them, written since. Ordered by accretion rather than by concern — see the note under Styling before moving a rule from one to another
 - `index.html` - Vite HTML shell: the `#root` element, `src/main.tsx`, and every `<meta>` the page carries
