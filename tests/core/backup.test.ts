@@ -323,6 +323,7 @@ describe('reading a backup back', () => {
           autoSpeak: 'yes',
           please: 1,
           introduction: 'no',
+          remoteHelp: 'off',
           zoom: 9,
           // A model this build has never heard of. It is handed to somebody
           // else's API, so a file must not be able to choose one that fails on
@@ -354,6 +355,8 @@ describe('reading a backup back', () => {
       please: false,
       keyboard: false,
       introduction: true,
+      // Not a boolean, so its default: offered.
+      remoteHelp: true,
       // A file does not get to make the text nine times its size, which would
       // take the settings panel down with it.
       zoom: 2,

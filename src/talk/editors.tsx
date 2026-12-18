@@ -71,14 +71,20 @@ export function AskFirst({
   title,
   note,
   confirm = 'Delete',
+  keep = 'Keep it',
+  kind = 'danger',
   onConfirm,
   onClose,
   further,
 }: {
   title: string
   note: string
-  /** What the far control says: Delete, Take out, Forget. */
+  /** What the far control says: Delete, Take out, Forget — or Let them in. */
   confirm?: string
+  /** What the near one says: Keep it, or Not now. */
+  keep?: string
+  /** Red for something going; the accent for something let in — remote help's two questions. */
+  kind?: 'danger' | 'save'
   onConfirm: () => void
   onClose: () => void
   /**
@@ -133,8 +139,8 @@ export function AskFirst({
         <div className="edit-modal-title">{title}</div>
         <p className="edit-modal-note">{note}</p>
         <div className="edit-modal-actions is-confirming">
-          <EditAction kind="cancel" label="Keep it" onActivate={onClose} armsOnceMoved />
-          <EditAction kind="danger" label={confirm} onActivate={onConfirm} armsOnceMoved />
+          <EditAction kind="cancel" label={keep} onActivate={onClose} armsOnceMoved />
+          <EditAction kind={kind} label={confirm} onActivate={onConfirm} armsOnceMoved />
         </div>
         {further && (
           <div className="edit-modal-actions is-further">

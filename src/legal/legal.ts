@@ -17,7 +17,7 @@ import { type ProseDocument, list, text } from '../core/prose'
 
 // One date each: the policy says its date changes whenever it does, and the
 // terms have not changed with it.
-const PRIVACY_UPDATED = '22 September 2026'
+const PRIVACY_UPDATED = '18 December 2026'
 const TERMS_UPDATED = '20 August 2026'
 const CONTACT = 'spero@auli.tech'
 const ENTITY = 'Autonomous Living Technologies, Inc.'
@@ -32,7 +32,7 @@ export const PRIVACY: ProseDocument = {
       title: 'What we collect',
       blocks: [
         text(
-          'Nothing you can read. We run no analytics and no tracking, and the one server we do run stores encrypted blocks it has no way to open.',
+          'Almost nothing, and nothing for long. We run no analytics and no tracking. Our server stores encrypted blocks it has no way to open, and, while you are inviting somebody to remote help, the few details that introduce the two of you, for a quarter of an hour at most — see the Remote help section.',
         ),
         text('Everything the app remembers is stored in your browser, on your device:'),
         list(
@@ -188,6 +188,23 @@ export const PRIVACY: ProseDocument = {
         ),
         text(
           "If you share the window in a video call, what it shows and plays is sent by the app you are calling with, under that app's privacy policy rather than this one.",
+        ),
+      ],
+    },
+    {
+      title: 'Remote help',
+      blocks: [
+        text(
+          'Remote help connects you to somebody you invite, so that you can hear and see each other, they can see what you share of your screen, and, once you give them control, they can work Peri for you.',
+        ),
+        text(
+          'To introduce the two of you, our server keeps, for a quarter of an hour at most: the name on your account, the one-time code in the link you send, the name your helper types, and the connection details each browser offers — which include the network addresses it can be reached at. It deletes them as soon as you let your helper in. Otherwise the link stops working after ten minutes, and what was kept for it is deleted within five more. To stop anybody filling it with invitations, it also counts how many each network address makes in an hour, under a scrambled form of the address that cannot be turned back into it, and deletes the count when the hour is up.',
+        ),
+        text(
+          'Your sound, your camera, your screen and what your helper does in Peri do not go through our server. They go straight between the two browsers, encrypted end to end. Where a network will not allow a direct connection, they pass through a relay run by Cloudflare, which carries them still encrypted and cannot read them. Nothing of a session is recorded or kept, by us or by Cloudflare.',
+        ),
+        text(
+          'Your helper sees only what you turn on, and works Peri only while you have given them control. You can take control back, or end the session, at any time. Turn Remote help off in Settings and it is not in the menu, and nothing is sent.',
         ),
       ],
     },

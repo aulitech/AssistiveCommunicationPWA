@@ -56,8 +56,58 @@ function googleTokenOnDevServer(mode: string): Plugin {
   }
 }
 
+/**
+ * **`/api/helper` on the development server** — remote help's invitations,
+ * `netlify/functions/helper.ts` — over a map instead of Netlify Blobs, so two
+ * tabs on `pnpm dev` can help each other. A relay too where the Cloudflare TURN
+ * key is in `.env.local`; without one, STUN only, which is all two tabs on one
+ * machine need.
+ */
+function helperOnDevServer(mode: string): Plugin {
+  return {
+    name: 'peri-helper',
+    apply: 'serve',
+    configureServer(server) {
+      const env = loadEnv(mode, process.cwd(), '')
+      for (const name of ['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_API_TOKEN'])
+        if (env[name] && !process.env[name]) process.env[name] = env[name]
+      const kept = new Map<string, { value: unknown; etag: string }>()
+      let version = 0
+      const store = {
+        get: async (key: string) => kept.get(key) ?? null,
+        set: async (key: string, value: unknown, condition: { onlyIfNew?: boolean; onlyIfMatch?: string } = {}) => {
+          const was = kept.get(key)
+          if (condition.onlyIfNew && was) return false
+          if (condition.onlyIfMatch && was?.etag !== condition.onlyIfMatch) return false
+          kept.set(key, { value, etag: String(++version) })
+          return true
+        },
+        delete: async (key: string) => void kept.delete(key),
+        keys: async () => [...kept.keys()],
+      }
+      server.middlewares.use('/api/helper', async (req, res) => {
+        const chunks: Buffer[] = []
+        for await (const chunk of req) chunks.push(chunk as Buffer)
+        const { handlerWith, cloudflareRelay } = (await server.ssrLoadModule('/netlify/functions/helper.ts')) as {
+          handlerWith: (s: typeof store, r: () => Promise<unknown>) => (r: Request) => Promise<Response>
+          cloudflareRelay: () => Promise<unknown>
+        }
+        const answer = await handlerWith(store, cloudflareRelay)(
+          new Request('http://localhost/api/helper', {
+            method: req.method,
+            ...(req.method === 'POST' ? { body: Buffer.concat(chunks) } : {}),
+          }),
+        )
+        res.statusCode = answer.status
+        answer.headers.forEach((value, name) => res.setHeader(name, value))
+        res.end(await answer.text())
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), googleTokenOnDevServer(mode)],
+  plugins: [react(), tailwindcss(), googleTokenOnDevServer(mode), helperOnDevServer(mode)],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

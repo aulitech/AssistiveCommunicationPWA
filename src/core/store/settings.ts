@@ -93,6 +93,14 @@ export interface Settings {
    */
   introduction: boolean
   /**
+   * Whether **remote help** is offered — Menu → Remote help, where somebody
+   * elsewhere is invited to see this screen and, when given control, to work
+   * Peri from where they are. On to begin with: it sends nothing until an
+   * invitation is made, and somebody who would rather it were not there at all
+   * says so once. See docs/decisions/remote-help.md.
+   */
+  remoteHelp: boolean
+  /**
    * How big the text is, as a multiple of the browser's own default. 1 is
    * normal.
    *
@@ -223,6 +231,7 @@ export const DEFAULT_SETTINGS: Settings = {
   please: false,
   keyboard: false,
   introduction: true,
+  remoteHelp: true,
   zoom: 1,
   replyModel: DEFAULT_REPLY_MODEL,
 }

@@ -367,6 +367,24 @@ export function SettingsPanel({
             <PanelButton kind="plain" label="Open it now" onActivate={onOpenIntroduction} />
           </div>
         </SettingRow>
+        {/* One of the three places what remote help sends is said — with its
+            section of the guide and of the privacy policy. */}
+        <SettingRow
+          label="Remote help"
+          note={
+            settings.remoteHelp
+              ? "In the menu. Inviting a helper sends Peri's site your name and a one-time link, and their name back; the site deletes them once you let them in, or within a quarter of an hour. Sound, video, your screen and control then go straight between you, encrypted, through a relay only where a network needs one."
+              : 'Not in the menu, and nothing is sent.'
+          }
+        >
+          <div className="sync-actions">
+            <PanelButton
+              kind={settings.remoteHelp ? 'plain' : 'primary'}
+              label={settings.remoteHelp ? 'Take it away' : 'Offer it'}
+              onActivate={() => update({ remoteHelp: !settings.remoteHelp })}
+            />
+          </div>
+        </SettingRow>
         <LanguageRow />
         <VoiceRow />
         <PresentationBackgroundRow picture={picture} onChange={onPictureChange} />

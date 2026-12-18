@@ -18,7 +18,7 @@ Everything is stored on the device, **per account**: two people signing in on on
 
 ## How it is built
 
-React 19, Vite, Tailwind CSS v4 and TypeScript, built to static files. There are **two** small pieces of server: `netlify/functions/sync.ts`, a locked box with a number on it, which stores and returns an encrypted blob and can read none of it; and `netlify/functions/google-token.ts`, which holds Google's client secret to exchange and renew the token for the calendar and contacts suggested answers use, and stores nothing. Everything else — the phrases, the speech, the audio cache, the encryption — happens in the browser.
+React 19, Vite, Tailwind CSS v4 and TypeScript, built to static files. There are **three** small pieces of server: `netlify/functions/sync.ts`, a locked box with a number on it, which stores and returns an encrypted blob and can read none of it; `netlify/functions/google-token.ts`, which holds Google's client secret to exchange and renew the token for the calendar and contacts suggested answers use, and stores nothing; and `netlify/functions/helper.ts`, which introduces a remote helper to the person they are helping and forgets both within a quarter of an hour, swept by `netlify/functions/helper-sweep.ts`. The help itself — sound, video, the screen, control — goes browser to browser. Everything else — the phrases, the speech, the audio cache, the encryption — happens in the browser.
 
 `src/` is layered, and the layering is enforced by a test. **[AGENTS.md](AGENTS.md) is the map**: what each file owns, and why the awkward parts are the way they are. **[CONTRIBUTING.md](CONTRIBUTING.md)** covers getting set up and the conventions a change has to meet.
 
@@ -33,7 +33,7 @@ They are easy to confuse, because both run on every push and both report a check
 | **On a pull request** | the checks `check`, `version label` and `browser` | a deploy preview, in about 20 seconds |
 | **On `preview`** | `check` and `browser` | a branch deploy of what is next, which is **not** published |
 | **On `main`** | the same checks | a production build, which is **not** published until `pnpm promote` |
-| **Also** | the Publish workflow, by hand | hosting, the CDN, the redirects, and `/api/sync` with Netlify Blobs behind it |
+| **Also** | the Publish workflow, by hand | hosting, the CDN, the redirects, and `/api/sync` and `/api/helper` with Netlify Blobs behind them |
 
 Netlify ran `pnpm check && pnpm build` as its build command until September 2026, which made every preview eight to ten minutes long and left the test suite as the only thing standing between a change and the people using it. It builds now, and nothing else.
 
@@ -76,6 +76,8 @@ Vite inlines anything named `VITE_*` into the bundle. These are not hidden and a
 Locally the same variables go in `.env.local`, which is gitignored — see [.env.example](.env.example) and [docs/oauth-setup.md](docs/oauth-setup.md).
 
 **One is a secret, and is not a `VITE_` name: `GOOGLE_CLIENT_SECRET`**, set in Netlify with the Functions scope and in `.env.local` for the development server. `netlify/functions/google-token.ts` holds it to turn Google's sign-in code into tokens and to renew them, so suggested answers can use the calendar and contacts somebody said yes to; it stores nothing. Unset, Google sign-in says it is not set up on this server.
+
+**Two more are secrets for the same reason: `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_KEY_API_TOKEN`**, a Cloudflare Realtime TURN key, set in Netlify with the Functions scope and optionally in `.env.local`. `netlify/functions/helper.ts` uses them to mint a few hours' relay credentials for each remote-help invitation, so two browsers that cannot reach each other directly still connect; the relay carries packets it cannot read. Unset, remote help connects directly or not at all — which on most home networks is fine and on some is not.
 
 **3. On the command line, never committed.** `GOOGLE_TRANSLATE_KEY` — an *unrestricted* key, for `pnpm translate`, which runs in Node and so sends no referrer for a restriction to check. It is a build tool that writes the shipped translation tables; it never goes to Netlify. See [docs/translation-setup.md](docs/translation-setup.md).
 

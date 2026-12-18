@@ -428,6 +428,7 @@ export const HELP_SECTIONS: ProseSection[] = [
         'Volume and Speed — how the voice sounds.',
         'Peri’s keyboard — adds :keyboard: at the end of the modes, for a device you cannot otherwise type on, such as an iPad. Each device keeps its own answer.',
         'Getting started — this guide, one part at a time, each part you have been through marked :ticked:. It opens when you sign in until you say not to, here or with the box on its first page. Open it now brings it back whenever you like.',
+        'Remote help — whether :remote-help: is in the menu. Off, it is not there and nothing is sent. See Getting help from somebody elsewhere.',
         'Spoken language — see Speaking another language.',
         'Presentation background — a picture to show behind the words in the presentation window. It is not in backups. With Synchronize on it goes to your other devices, locked with your passphrase like the board.',
         'Voice — :choose: opens a full screen of voices, with :up: and :down: at its right edge. Each one speaks as you choose it, so you can try several. Done keeps the last one; Cancel puts back the one you started with.',
@@ -721,6 +722,25 @@ export const HELP_SECTIONS: ProseSection[] = [
         'Windows, Android and a Chromebook cast from Quick Settings.',
         'Peri cannot start it for you: a web page is not allowed to. The TV shows everything on the screen, the words you write before you say them too.',
         'To show only what is said, use :present: instead — see Presenting to a call or a room.',
+      ),
+    ],
+  },
+  {
+    title: 'Getting help from somebody elsewhere',
+    blocks: [
+      text(
+        ':remote-help:, in the menu, invites somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. You can hear and see each other, they can see your screen once you share it, and they can work Peri for you once you let them.',
+      ),
+      list(
+        'Choose Invite a helper, then Copy the link and send it to them by message or email. It works once, for ten minutes.',
+        'They open it on a computer, type their name and join. Their screen shows a six-digit code, and Peri asks whether to let them in, with the same code. Let them in only if the two codes match.',
+        'Along the top, :mic: and :camera: turn yours on and off, and :share-screen: shares your screen. They see nothing of yours until you turn something on.',
+        'Sharing the screen needs a click or a tap: the browser will not start it from a rest. Choose Peri’s own tab in the list it shows, so their clicks can reach Peri.',
+        'They can ask for :control:. Give it, and they can do anything in Peri that you can, speaking included. The bar turns gold while they have it, and Take control back is always on it.',
+        ':end-session: ends it at once, from either side.',
+      ),
+      text(
+        'Peri’s site only introduces the two of you: your name, a one-time link and their name, deleted once you let them in or within a quarter of an hour. Sound, video, your screen and control go straight between you, encrypted. Where a network will not allow that, they pass through a relay that cannot read them.',
       ),
     ],
   },
