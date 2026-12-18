@@ -43,6 +43,14 @@
   margin: 0 0 6px 16px;
 }
 
+/* **A word longer than the column breaks where it must.** A commit message is
+   written for a terminal rather than this panel, and Dependabot's carry bare
+   addresses a hundred characters long, which ran off the side of a phone. */
+.release-commit .help-section-title,
+.release-body {
+  overflow-wrap: anywhere;
+}
+
 .release-body .help-text,
 .release-body .help-list li {
   font-size: 1rem;
