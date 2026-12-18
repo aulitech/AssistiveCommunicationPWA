@@ -1,5 +1,28 @@
 [
   {
+    "version": "11.14.0",
+    "date": "2026-12-18",
+    "commits": [
+      {
+        "subject": "Remote help: somebody elsewhere hears, sees and, given control, works Peri",
+        "body": [
+          {
+            "text": "Menu → Remote help invites a helper by a one-time link, good for ten minutes. They open it with no account, type their name, and both screens show a six-digit code worked out from the two ends' own keys; Peri asks whether to let them in, naming the code. Sound, cameras and the user's screen then go browser to browser over WebRTC, encrypted, through Cloudflare's TURN relay only where a network needs one."
+          },
+          {
+            "text": "The user has control, to begin with and whenever they take it back. A helper asks; given control, they can do anything in Peri the user can, speaking included — their clicks land in Peri while its own tab is what is shared (the Capture Handle API), and their keys go to the caret either way. Every change of hands moves the turn on, and anything sent in an ended turn is dropped. The bar along the top is the user's alone, never the helper's to press, and stands above every overlay so Take control back is always in reach."
+          },
+          {
+            "text": "The server only introduces the two: /api/helper keeps the user's name, the code, the helper's name and the two connection descriptions, deleted on letting in or within a quarter of an hour (helper-sweep every five minutes), with ten invitations an hour per hashed address. Said in the Settings row, the guide and the privacy policy, which agree. A setting turns it off."
+          },
+          {
+            "text": "Tests: the function, the wire format, the matching code, the turn rule, control, the screens, and a browser test of a whole session between two pages over real WebRTC with the real handler answering /api/helper."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.13.1",
     "date": "2026-12-13",
     "commits": [
