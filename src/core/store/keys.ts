@@ -40,6 +40,8 @@ export const USAGE_KEY = 'peri_usage'
 export const PHRASE_SORT_KEY = 'peri_phrase_sort'
 // The tabs somebody has hidden from the bar — see `loadHiddenTabs`.
 export const HIDDEN_TABS_KEY = 'peri_hidden_tabs'
+// The people remote help's invitation can be sent to — see `store/helpers.ts`.
+export const HELPERS_KEY = 'peri_helpers'
 // The changes Undo and Redo can reach — see `store/history.ts`.
 export const HISTORY_KEY = 'peri_history'
 export const SYNC_KEY = 'peri_sync'
@@ -80,6 +82,7 @@ export const RESETTABLE_KEYS = [
   USAGE_KEY,
   PHRASE_SORT_KEY,
   HIDDEN_TABS_KEY,
+  HELPERS_KEY,
   HISTORY_KEY,
   SYNC_KEY,
   INTRODUCTION_KEY,

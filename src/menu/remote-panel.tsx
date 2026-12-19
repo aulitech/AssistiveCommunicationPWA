@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { PanelButton, ProseSections, ScrollPane } from '../ui/controls'
 import type { Host } from '../remote/use-host'
 import { canShareScreen } from '../remote/session'
+import { SendInvitation } from './send-invitation'
 import { deviceOf } from './cast'
 import { faceTimeReason, faceTimeSections, usesFaceTime } from './facetime'
 
@@ -99,6 +100,14 @@ function Invitation({ host }: { host: Host }) {
                 <PanelButton kind="plain" label="Cancel the invitation" onActivate={host.cancel} />
               </div>
             </>
+          )}
+
+          {(state.phase === 'idle' || state.phase === 'inviting' || state.phase === 'invited') && (
+            <SendInvitation
+              invitation={message || null}
+              making={state.phase === 'inviting'}
+              invite={host.invite}
+            />
           )}
 
           {state.phase === 'asked' && <p className="help-text">{state.helper} has answered.</p>}

@@ -51,18 +51,28 @@ function birthday(person: Person): string {
  */
 let warmed = false
 
+/** One person found, as their contacts hold them. */
+export interface FoundContact {
+  name: string
+  emails: string[]
+  phones: string[]
+  birthday: string
+}
+
+export type SearchResult = { ok: true; people: FoundContact[] } | { ok: false; error: string }
+
+const UNREADABLE = 'Their contacts could not be read just now.'
+
 /**
- * What `find_contacts` answers: one person to a line — name, emails, phones,
- * birthday — or a sentence saying why there is nobody. `seen` collects every
- * email shown, against the name it belongs to: the only people an answer may
- * then invite.
+ * People whose names match, up to `MAX_FOUND` — for an answer looking someone
+ * up, and for remote help sending its invitation to someone in them.
  */
-export async function findContacts(input: { name?: unknown }, seen?: Map<string, string>): Promise<string> {
-  const query = tidy(input.name).slice(0, 100)
-  if (!query) return 'Give a name to look for.'
-  if (!canReadContacts()) return 'Their contacts could not be read just now.'
+export async function searchContacts(name: unknown): Promise<SearchResult> {
+  const query = tidy(name).slice(0, 100)
+  if (!query) return { ok: false, error: 'Give a name to look for.' }
+  if (!canReadContacts()) return { ok: false, error: UNREADABLE }
   const token = await accessToken()
-  if (!token) return 'Their contacts could not be read just now.'
+  if (!token) return { ok: false, error: UNREADABLE }
   const headers = { Authorization: `Bearer ${token}` }
   const readMask = 'names,emailAddresses,phoneNumbers,birthdays'
   try {
@@ -76,33 +86,47 @@ export async function findContacts(input: { name?: unknown }, seen?: Map<string,
     )
     if (!response.ok) {
       reportFailure('contacts/search', `Google answered ${response.status}`)
-      return 'Their contacts could not be read just now.'
+      return { ok: false, error: UNREADABLE }
     }
     const body = (await response.json()) as { results?: { person?: Person }[] }
-    const lines: string[] = []
+    const people: FoundContact[] = []
     for (const { person } of body.results ?? []) {
       if (!person) continue
-      const name = tidy(person.names?.[0]?.displayName) || '(no name)'
-      const emails = (person.emailAddresses ?? []).map(e => tidy(e.value)).filter(Boolean)
-      const phones = (person.phoneNumbers ?? []).map(p => tidy(p.value)).filter(Boolean)
-      for (const email of emails) seen?.set(email.toLowerCase(), name)
-      const born = birthday(person)
-      lines.push(
-        [
-          name,
-          emails.length && `email ${emails.join(', ')}`,
-          phones.length && `phone ${phones.join(', ')}`,
-          born && `birthday ${born}`,
-        ]
-          .filter(Boolean)
-          .join(' — '),
-      )
+      people.push({
+        name: tidy(person.names?.[0]?.displayName) || '(no name)',
+        emails: (person.emailAddresses ?? []).map(e => tidy(e.value)).filter(Boolean),
+        phones: (person.phoneNumbers ?? []).map(p => tidy(p.value)).filter(Boolean),
+        birthday: birthday(person),
+      })
     }
-    return lines.length ? lines.join('\n') : `Nobody called ${query} in their contacts.`
+    return { ok: true, people }
   } catch {
     reportFailure('contacts/search', 'Could not reach Google')
-    return 'Their contacts could not be read just now.'
+    return { ok: false, error: UNREADABLE }
   }
+}
+
+/**
+ * What `find_contacts` answers: one person to a line — name, emails, phones,
+ * birthday — or a sentence saying why there is nobody. `seen` collects every
+ * email shown, against the name it belongs to: the only people an answer may
+ * then invite.
+ */
+export async function findContacts(input: { name?: unknown }, seen?: Map<string, string>): Promise<string> {
+  const found = await searchContacts(input.name)
+  if (!found.ok) return found.error
+  const lines = found.people.map(({ name, emails, phones, birthday: born }) => {
+    for (const email of emails) seen?.set(email.toLowerCase(), name)
+    return [
+      name,
+      emails.length && `email ${emails.join(', ')}`,
+      phones.length && `phone ${phones.join(', ')}`,
+      born && `birthday ${born}`,
+    ]
+      .filter(Boolean)
+      .join(' — ')
+  })
+  return lines.length ? lines.join('\n') : `Nobody called ${tidy(input.name).slice(0, 100)} in their contacts.`
 }
 
 export type NamesResult = { ok: true; names: string[] } | { ok: false; error: string }

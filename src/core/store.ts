@@ -14,6 +14,15 @@
 
 export { onWriteFailure, writeKey } from './store/keys'
 export {
+  cleanEmail,
+  cleanHelper,
+  cleanPhone,
+  loadHelpers,
+  MAX_HELPERS,
+  saveHelpers,
+  type SavedHelper,
+} from './store/helpers'
+export {
   chooseLanguage,
   chooseVoice,
   DEFAULT_REPLY_MODEL,

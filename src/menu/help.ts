@@ -634,6 +634,7 @@ export const HELP_SECTIONS: ProseSection[] = [
         'An answer can carry an appointment to add, move or cancel, inviting your contacts, written under its words. It is made only when you choose that answer and say it, and a line says when it is done.',
         'Change the words of that answer before you say it and nothing is added, moved or cancelled.',
         'Aliases has a button to add the names in your Google contacts to the contacts list.',
+        'Remote help can find someone in your Google contacts by name, to send its invitation to.',
         'Each device you sign in on has its own access, never in a backup file and never sent to your other devices.',
         'Settings → Your calendar and contacts says whether it is connected. Disconnect takes the access back at Google as well; signing in with Google again gives it back.',
       ),
@@ -732,7 +733,9 @@ export const HELP_SECTIONS: ProseSection[] = [
         ':remote-help:, in the menu, invites somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. You can hear and see each other, they can see your screen once you share it, and they can work Peri for you once you let them.',
       ),
       list(
-        'Choose Invite a helper, then Copy the invitation — a short hello asking them to help, and the link — and send it to them by message or email. The link works once, for ten minutes.',
+        'Under Send it to, choose Email or Text beside a helper. Peri makes the invitation — a short hello asking them to help, and the link — and opens Mail or Messages with it written and addressed. Send it from there. The link works once, for ten minutes.',
+        'Add a helper saves a name with an email address or a mobile number, on this device only — never in a backup or sent to your other devices. Signed in with Google, you can find someone in your contacts instead.',
+        'Or choose Invite a helper, then Copy the invitation, and paste it into a message yourself.',
         'They open it on a computer, type their name and join. Peri asks whether to let them in, by the name they typed. Let them in only if you invited them.',
         'Along the top, :mic: and :camera: turn yours on and off, and :share-screen: shares your screen. They see nothing of yours until you turn something on.',
         'Sharing the screen needs a click or a tap: the browser will not start it from a rest. Choose Peri’s own tab in the list it shows, so their clicks can reach Peri.',
