@@ -19,6 +19,7 @@ import { useSettings } from '../ui/settings'
 import { cx, dwellVar } from '../ui/style'
 import { ControlIcon, CameraIcon, EndSessionIcon, MicIcon, ShareScreenIcon } from '../ui/icons'
 import type { Host } from '../remote/use-host'
+import { canShareScreen } from '../remote/session'
 import { AskFirst } from './editors'
 
 /** A control on the bar: a glyph and what it does, lit while it is on. */
@@ -148,6 +149,7 @@ export function RemoteBar({ host }: { host: Host }) {
   const helper = helperOf(host)
   const connected = host.state.phase === 'connected'
   const helperHas = host.holder === 'helper'
+  const sharing = canShareScreen()
   return (
     <div ref={bar} className={cx('remote-bar', helperHas && 'helper-has-control')} data-remote-own role="status">
       <p className="remote-text">
@@ -158,9 +160,6 @@ export function RemoteBar({ host }: { host: Host }) {
               ? `${helper} has control of Peri.`
               : `${helper} has control. Share Peri’s own tab for their clicks to reach it.`
             : `${helper} is helping.`}
-        {connected && host.state.phase === 'connected' && host.state.matching && (
-          <span className="remote-code"> Code {host.state.matching}</span>
-        )}
       </p>
       {connected && (
         <div className="remote-actions">
@@ -176,18 +175,24 @@ export function RemoteBar({ host }: { host: Host }) {
             on={host.mine.camera}
             onActivate={() => host.toggle('camera')}
           />
-          <BarButton
-            label={host.mine.screen ? 'Stop sharing' : 'Share screen'}
-            icon={<ShareScreenIcon />}
-            on={host.mine.screen}
-            onActivate={() => host.toggle('screen')}
-          />
-          <BarButton
-            label={helperHas ? 'Take control back' : 'Give control'}
-            icon={<ControlIcon />}
-            kind={helperHas ? 'primary' : 'plain'}
-            onActivate={helperHas ? host.takeBack : host.give}
-          />
+          {/* Neither where this browser cannot share its screen: control is
+              worked through a picture of it. */}
+          {sharing && (
+            <BarButton
+              label={host.mine.screen ? 'Stop sharing' : 'Share screen'}
+              icon={<ShareScreenIcon />}
+              on={host.mine.screen}
+              onActivate={() => host.toggle('screen')}
+            />
+          )}
+          {(sharing || helperHas) && (
+            <BarButton
+              label={helperHas ? 'Take control back' : 'Give control'}
+              icon={<ControlIcon />}
+              kind={helperHas ? 'primary' : 'plain'}
+              onActivate={helperHas ? host.takeBack : host.give}
+            />
+          )}
           <BarButton label="End session" icon={<EndSessionIcon />} kind="danger" onActivate={host.end} />
         </div>
       )}
@@ -199,11 +204,11 @@ export function RemoteBar({ host }: { host: Host }) {
 /** The two questions a session asks the user: let this helper in, and give them control. */
 export function RemoteQuestions({ host, onLetIn }: { host: Host; onLetIn: () => void }) {
   if (host.state.phase === 'asked') {
-    const { helper, matching } = host.state
+    const { helper } = host.state
     return (
       <AskFirst
         title={`${helper} wants to help`}
-        note={`Their screen shows a code. Let them in only if it is ${matching}. They will see what you share, and nothing else until you give them control.`}
+        note="Let them in only if you invited them. They will see what you share, and nothing else until you give them control."
         keep="Not now"
         confirm="Let them in"
         kind="save"

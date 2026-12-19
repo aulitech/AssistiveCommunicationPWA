@@ -732,10 +732,11 @@ export const HELP_SECTIONS: ProseSection[] = [
         ':remote-help:, in the menu, invites somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. You can hear and see each other, they can see your screen once you share it, and they can work Peri for you once you let them.',
       ),
       list(
-        'Choose Invite a helper, then Copy the link and send it to them by message or email. It works once, for ten minutes.',
-        'They open it on a computer, type their name and join. Their screen shows a six-digit code, and Peri asks whether to let them in, with the same code. Let them in only if the two codes match.',
+        'Choose Invite a helper, then Copy the invitation — a short hello asking them to help, and the link — and send it to them by message or email. The link works once, for ten minutes.',
+        'They open it on a computer, type their name and join. Peri asks whether to let them in, by the name they typed. Let them in only if you invited them.',
         'Along the top, :mic: and :camera: turn yours on and off, and :share-screen: shares your screen. They see nothing of yours until you turn something on.',
         'Sharing the screen needs a click or a tap: the browser will not start it from a rest. Choose Peri’s own tab in the list it shows, so their clicks can reach Peri.',
+        'On an Android phone or tablet, or in a browser that cannot share its screen, there is no :share-screen:, and so no :control: either: the two of you hear and see each other.',
         'They can ask for :control:. Give it, and they can do anything in Peri that you can, speaking included. The bar turns gold while they have it, and Take control back is always on it.',
         ':end-session: ends it at once, from either side.',
       ),

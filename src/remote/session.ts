@@ -44,6 +44,16 @@ function refusal(kind: MediaKind, err: unknown): string {
 /** Whether this browser can make the connection at all. */
 export const canConnect = () => typeof RTCPeerConnection !== 'undefined'
 
+/**
+ * **Whether this browser can share its screen at all.** Not on Android, whose
+ * browsers either have no screen capture or offer one that fails, and not in a
+ * browser that has none — an iPad's or an iPhone's, every one of them Safari
+ * underneath. Where it cannot, Share screen is not offered, and nor is control,
+ * which is worked through a picture of the screen.
+ */
+export const canShareScreen = () =>
+  !/Android/i.test(navigator.userAgent) && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+
 /** What is said where it cannot. */
 export const CANNOT_CONNECT = 'This browser cannot connect for remote help. Try Chrome, Edge, Safari or Firefox.'
 

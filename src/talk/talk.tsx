@@ -306,7 +306,12 @@ export function TalkScreen({
    * it has to say — a refusal, an ending — goes in the toast.
    */
   // Their name only — never their email, which would go to the server and the helper.
-  const remote = useHost({ user: user.name || 'Someone', onNote: flashToast })
+  // A guest's is no name to sign the invitation's greeting with.
+  const remote = useHost({
+    user: user.name || 'Someone',
+    signAs: user.provider === 'guest' ? '' : user.name,
+    onNote: flashToast,
+  })
   // Turned off in Settings, nothing goes on: an invitation is cancelled, a session ended.
   const { phase: remotePhase } = remote.state
   const { cancel: cancelRemote, end: endRemote } = remote

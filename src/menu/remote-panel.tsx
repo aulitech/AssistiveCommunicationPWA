@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { PanelButton, ProseSections, ScrollPane } from '../ui/controls'
 import type { Host } from '../remote/use-host'
+import { canShareScreen } from '../remote/session'
 import { deviceOf } from './cast'
 import { faceTimeReason, faceTimeSections, usesFaceTime } from './facetime'
 
@@ -46,6 +47,7 @@ function Invitation({ host }: { host: Host }) {
     return () => clearInterval(timer)
   }, [invited])
   const link = state.phase === 'invited' ? state.link : ''
+  const message = state.phase === 'invited' ? `${state.greeting} ${state.link}` : ''
   // A new link has not been copied yet.
   const [copiedFor, setCopiedFor] = useState(link)
   if (copiedFor !== link) {
@@ -54,7 +56,7 @@ function Invitation({ host }: { host: Host }) {
   }
 
   const copy = () =>
-    void navigator.clipboard.writeText(link).then(
+    void navigator.clipboard.writeText(message).then(
       () => setCopied('yes'),
       () => setCopied('no'),
     )
@@ -65,10 +67,9 @@ function Invitation({ host }: { host: Host }) {
         <div className="help-measure">
           <h2 className="help-title">Remote help</h2>
           <p className="help-text">
-            Invite somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. They
-            open a link, and the two of you can hear and see each other, and they can see your screen once you
-            share it. They can work Peri for you only once you give them control, and you can take it back at any
-            time.
+            {canShareScreen()
+              ? 'Invite somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. They open a link, and the two of you can hear and see each other, and they can see your screen once you share it. They can work Peri for you only once you give them control, and you can take it back at any time.'
+              : 'Invite somebody to help from wherever they are: a family member, a therapist, whoever set Peri up. They open a link, and the two of you can hear and see each other. This browser cannot share its screen, so they cannot see it or work Peri for you.'}
           </p>
 
           {state.phase === 'idle' && (
@@ -82,30 +83,35 @@ function Invitation({ host }: { host: Host }) {
           {state.phase === 'invited' && (
             <>
               <p className="help-text">
-                Send this link to whoever is going to help, by message or email. It works once, for the next{' '}
+                Send this to whoever is going to help, by message or email. The link works once, for the next{' '}
                 {left(state.expires, now)}.
               </p>
-              <p className="remote-link">{state.link}</p>
+              <div className="remote-invitation">
+                <p>{state.greeting}</p>
+                <p className="remote-link">{state.link}</p>
+              </div>
               {copied === 'yes' && <p className="help-text">Copied. Paste it into a message to them.</p>}
               {copied === 'no' && (
-                <p className="help-text">The browser would not copy it. Read it out to them instead.</p>
+                <p className="help-text">The browser would not copy it. Read the link out to them instead.</p>
               )}
               <div className="sync-actions">
-                <PanelButton kind="primary" label="Copy the link" onActivate={copy} />
+                <PanelButton kind="primary" label="Copy the invitation" onActivate={copy} />
                 <PanelButton kind="plain" label="Cancel the invitation" onActivate={host.cancel} />
               </div>
             </>
           )}
 
           {state.phase === 'asked' && (
-            <p className="help-text">{state.helper} has answered. Check their code before you let them in.</p>
+            <p className="help-text">{state.helper} has answered.</p>
           )}
 
           {(state.phase === 'connecting' || state.phase === 'connected') && (
             <>
               <p className="help-text">
                 {state.phase === 'connected'
-                  ? `${state.helper} is helping. Your microphone, camera, screen and control are on the bar at the top.`
+                  ? canShareScreen()
+                    ? `${state.helper} is helping. Your microphone, camera, screen and control are on the bar at the top.`
+                    : `${state.helper} is helping. Your microphone and camera are on the bar at the top.`
                   : `Connecting to ${state.helper}…`}
               </p>
               <div className="sync-actions">

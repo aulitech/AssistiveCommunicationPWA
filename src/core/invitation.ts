@@ -32,6 +32,16 @@ export function cleanCode(value: unknown): string | null {
   return [...clean].every(c => CODE_ALPHABET.includes(c)) ? clean : null
 }
 
+/**
+ * **What goes in front of the link** when it is copied: a short, polite word
+ * from the user, so what arrives in somebody's messages says who is asking and
+ * why before it asks them to open anything.
+ */
+export function invitationGreeting(name: string): string {
+  const hello = name ? `Hello, it’s ${name}.` : 'Hello.'
+  return `${hello} Would you help me with Peri, the app I talk with? Open this link to join me. It works once, for ten minutes:`
+}
+
 /** The link a helper opens. */
 export function helperLink(origin: string, code: string): string {
   return `${origin}${HELPER_PATH}#${code}`

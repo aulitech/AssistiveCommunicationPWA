@@ -48,12 +48,6 @@
   font-size: 1rem;
   line-height: 1.4;
 }
-.remote-code {
-  margin-left: 0.75rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .remote-actions {
   display: flex;
   flex-wrap: wrap;
@@ -131,7 +125,8 @@
 
 /* The link to send, in Menu → Remote help: large, and broken anywhere, since
    it is one word longer than a phone is wide. */
-.remote-link {
+/* The invitation as it will be sent: the word in front, then the link. */
+.remote-invitation {
   margin: 0.5rem 0 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--card-edge);
@@ -139,6 +134,13 @@
   background: var(--card-ground);
   color: var(--text);
   font-size: 1.1rem;
+  line-height: 1.5;
+}
+.remote-invitation p {
+  margin: 0;
+}
+.remote-invitation .remote-link {
+  margin-top: 0.5rem;
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -198,14 +200,6 @@
 .helper-fine {
   color: var(--text-muted);
   font-size: 0.9rem;
-}
-.helper-code {
-  margin: 0;
-  font-size: 2.5rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  font-variant-numeric: tabular-nums;
-  color: var(--brand);
 }
 .helper-note {
   margin: 0;
