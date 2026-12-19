@@ -1,5 +1,26 @@
 [
   {
+    "version": "11.17.0",
+    "date": "2026-12-19",
+    "commits": [
+      {
+        "subject": "Remote help's browser test sends the invitation by email",
+        "body": []
+      },
+      {
+        "subject": "Remote help sends its invitation by email or text",
+        "body": [
+          {
+            "text": "Under Remote help, Send it to lists the people somebody has saved, each with Email and Text: one dwell makes the invitation if there is none yet and opens the device's own Mail or Messages with it written and addressed, to send from there. Add a helper saves a name with an email address or a mobile number, on this device only. Signed in with Google with contacts allowed, somebody can be found in their contacts instead."
+          },
+          {
+            "text": "Peri sends nothing itself: no provider, no key, and nothing of whom somebody invites reaches our server. Addresses are held to a shape that cannot add a header or a second recipient. The Settings row, the guide and the privacy policy say so."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.16.0",
     "date": "2026-12-19",
     "commits": [
