@@ -40,13 +40,26 @@ describe('remote help', () => {
     renderApp()
     openMenu()
     click(nav('Remote help'))
-    expect($('.remote-panel')?.textContent).toMatch(/give them control/)
+    // jsdom can share no screen, which is a real case too.
+    expect($('.remote-panel')?.textContent).toMatch(/cannot share its screen/)
     click(button('Invite a helper'))
     expect($('.toast')?.textContent).toMatch(/cannot connect/)
     expect(fetched.mock.calls.some(([url]) => String(url).includes('/api/helper'))).toBe(false)
     // And it is ready to try again.
     expect(button('Invite a helper')).toBeDefined()
     fetched.mockRestore()
+  })
+})
+
+describe('remote help where the screen can be shared', () => {
+  afterEach(() => void delete (navigator as { mediaDevices?: unknown }).mediaDevices)
+
+  it('says the helper can see it and, given control, work Peri', () => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getDisplayMedia: () => {} }, configurable: true })
+    renderApp()
+    openMenu()
+    click(nav('Remote help'))
+    expect($('.remote-panel')?.textContent).toMatch(/see your screen once you share it.*give them control/)
   })
 })
 

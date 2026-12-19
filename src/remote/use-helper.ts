@@ -2,7 +2,7 @@
 // docs/decisions/remote-help.md. The invitation is read as the page opens, so
 // it can say whom the helper is about to help; the helper says who they are,
 // and their half of the connection goes back with their name. Then they wait
-// to be let in, with the code both screens show in front of them to read out.
+// to be let in.
 //
 // Once in: the user's screen and camera to watch, their microphone to hear,
 // this side's own microphone and camera, and control when the user gives it —
@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cleanCode, type Description, type IceServer } from '../core/invitation'
 import * as client from './client'
-import { matchingCode } from './sas'
 import { canConnect, CANNOT_CONNECT, gathered, Session } from './session'
 import type { Holder, MediaKind, Message } from './wire'
 
@@ -27,8 +26,8 @@ export type HelperPhase =
   | { phase: 'ready'; user: string }
   | { phase: 'joining'; user: string }
   /** Answered, and waiting on the user — `seen` once the user's Peri has the answer. */
-  | { phase: 'waiting'; user: string; matching: string; seen: boolean }
-  | { phase: 'connected'; user: string; matching: string }
+  | { phase: 'waiting'; user: string; seen: boolean }
+  | { phase: 'connected'; user: string }
   | { phase: 'ended'; reason: string }
 
 export interface HelperView {
@@ -111,7 +110,6 @@ export function useHelper({ hash, onNote }: { hash: string; onNote: (sentence: s
       const user = found.user
       setState({ phase: 'joining', user })
       const pc = new RTCPeerConnection({ iceServers: found.iceServers })
-      let matching = ''
       let poller: ReturnType<typeof setInterval> | null = null
       let timer: ReturnType<typeof setTimeout> | null = null
       const stop = () => {
@@ -124,7 +122,7 @@ export function useHelper({ hash, onNote }: { hash: string; onNote: (sentence: s
         handlers: {
           onOpen: () => {
             stop()
-            setState({ phase: 'connected', user, matching })
+            setState({ phase: 'connected', user })
           },
           onMessage: (m: Message) => {
             if (m.t !== 'state') return
@@ -156,8 +154,7 @@ export function useHelper({ hash, onNote }: { hash: string; onNote: (sentence: s
         s.close('', false)
         return setState({ phase: 'ended', reason: sent.error })
       }
-      matching = (await matchingCode(found.offer.sdp, answer.sdp)) ?? ''
-      setState({ phase: 'waiting', user, matching, seen: false })
+      setState({ phase: 'waiting', user, seen: false })
       let goneAt = 0
       poller = setInterval(async () => {
         if (s.open || s.closed) return stop()

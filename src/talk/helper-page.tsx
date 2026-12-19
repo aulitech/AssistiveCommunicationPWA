@@ -2,7 +2,7 @@
 // see docs/decisions/remote-help.md and `remote/use-helper.ts`.
 //
 // It needs no account and no board: it says whom the helper is about to help,
-// asks their name, and shows the code to read out while the user decides.
+// asks their name, and waits while the user decides.
 // Once in, the user's shared screen fills it, with their camera beside it, and
 // this side's own microphone and camera and the ask for control under it.
 // **With control, the picture is Peri**: a click on it is a click there, the
@@ -181,7 +181,9 @@ function Connected({ view, user }: { view: HelperView; user: string }) {
             : `You have control, but ${user} is not sharing Peri’s own tab, so your clicks cannot reach it. Keys you type in the picture still go where their caret is.`
           : view.asking
             ? `Asked ${user} for control…`
-            : `${user} has control. Ask for it to work Peri from here.`}
+            : view.theirs.screen
+              ? `${user} has control. Ask for it to work Peri from here.`
+              : `${user} is not sharing their screen.`}
       </p>
       <Stage view={view} />
       <div className="helper-side">
@@ -208,13 +210,17 @@ function Connected({ view, user }: { view: HelperView; user: string }) {
           on={view.mine.camera}
           onActivate={() => view.toggle('camera')}
         />
-        <Toggle
-          label={has ? 'Give control back' : view.asking ? 'Asked for control' : 'Ask for control'}
-          icon={<ControlIcon />}
-          kind={has ? 'primary' : 'plain'}
-          disabled={!has && view.asking}
-          onActivate={has ? view.give : view.ask}
-        />
+        {/* Control is worked through the picture of their screen, so it is
+            asked for only while there is one. */}
+        {(has || view.theirs.screen) && (
+          <Toggle
+            label={has ? 'Give control back' : view.asking ? 'Asked for control' : 'Ask for control'}
+            icon={<ControlIcon />}
+            kind={has ? 'primary' : 'plain'}
+            disabled={!has && view.asking}
+            onActivate={has ? view.give : view.ask}
+          />
+        )}
         <Toggle label="End session" icon={<EndSessionIcon />} kind="danger" onActivate={view.end} />
       </div>
     </div>
@@ -274,11 +280,7 @@ export function HelperPage() {
           <p className="help-text">
             {state.seen
               ? `${state.user} is deciding whether to let you in.`
-              : `Waiting for ${state.user} to let you in.`}{' '}
-            Their screen will ask them to check this code:
-          </p>
-          <p className="helper-code" aria-label={`Code ${state.matching}`}>
-            {state.matching}
+              : `Waiting for ${state.user} to let you in.`}
           </p>
         </div>
       )}

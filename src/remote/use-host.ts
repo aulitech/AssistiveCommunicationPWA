@@ -3,8 +3,7 @@
 // The user invites: an invitation is asked for, this page's half of the
 // connection is left with it, and a link comes back to send to whoever is
 // going to help. When the helper answers, the user sees the name they typed
-// and the code both screens show, and lets them in or not. From then on the
-// two pages talk directly.
+// and lets them in or not. From then on the two pages talk directly.
 //
 // **The user has control, to begin with and whenever they take it back.** A
 // helper asks for it; the user gives it, by a dwell like everything else; the
@@ -18,9 +17,8 @@
 // who has control and how to take it back.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { helperLink, type Description } from '../core/invitation'
+import { helperLink, invitationGreeting, type Description } from '../core/invitation'
 import * as client from './client'
-import { matchingCode } from './sas'
 import { CANNOT_CONNECT, Session, canConnect, gathered } from './session'
 import { hideCursor, offerCaptureHandle, sharesThisTab } from './control'
 import { answerHelper, type Turn } from './turn'
@@ -36,11 +34,12 @@ const HANDLE_MS = 2000
 export type HostPhase =
   | { phase: 'idle' }
   | { phase: 'inviting' }
-  | { phase: 'invited'; link: string; expires: number }
-  /** The helper has answered: the name they typed, and the code both screens show. */
-  | { phase: 'asked'; helper: string; matching: string }
+  /** The link, and the word from the user that goes in front of it. */
+  | { phase: 'invited'; link: string; greeting: string; expires: number }
+  /** The helper has answered, with the name they typed. */
+  | { phase: 'asked'; helper: string }
   | { phase: 'connecting'; helper: string }
-  | { phase: 'connected'; helper: string; matching: string }
+  | { phase: 'connected'; helper: string }
 
 export interface Host {
   state: HostPhase
@@ -80,7 +79,17 @@ interface Invitation {
 
 const NONE = { mic: false, camera: false, screen: false }
 
-export function useHost({ user, onNote }: { user: string; onNote: (sentence: string) => void }): Host {
+export function useHost({
+  user,
+  signAs,
+  onNote,
+}: {
+  /** The name the helper is told is asking. */
+  user: string
+  /** The name the invitation's greeting is signed with, or none. */
+  signAs: string
+  onNote: (sentence: string) => void
+}): Host {
   const [state, setState] = useState<HostPhase>({ phase: 'idle' })
   const [holder, setHolder] = useState<Holder>('user')
   const [asking, setAsking] = useState(false)
@@ -94,8 +103,6 @@ export function useHost({ user, onNote }: { user: string; onNote: (sentence: str
   const session = useRef<Session | null>(null)
   // Read by the session's handlers, which outlive any one render.
   const turn = useRef<Turn>({ holder: 'user', term: 0, asking: false, controllable: false, helper: '' })
-  /** The code shown when the helper was let in, kept for the bar. */
-  const matchingNow = useRef('')
   /** Moved on by every reset, so an invitation still being made knows it was cancelled meanwhile. */
   const generation = useRef(0)
   const noteRef = useRef(onNote)
@@ -194,13 +201,8 @@ export function useHost({ user, onNote }: { user: string; onNote: (sentence: str
         onOpen: () => {
           if (session.current !== sessionNow) return
           stopPolling(invitation.current)
-          const inv = invitation.current
           invitation.current = null
-          setState(s =>
-            s.phase === 'connecting'
-              ? { phase: 'connected', helper: s.helper, matching: inv ? matchingNow.current : '' }
-              : s,
-          )
+          setState(s => (s.phase === 'connecting' ? { phase: 'connected', helper: s.helper } : s))
           tell()
         },
         onMessage: m => {
@@ -248,7 +250,12 @@ export function useHost({ user, onNote }: { user: string; onNote: (sentence: str
       ender: null,
     }
     invitation.current = inv
-    setState({ phase: 'invited', link: helperLink(location.origin, made.code), expires: made.expires })
+    setState({
+      phase: 'invited',
+      link: helperLink(location.origin, made.code),
+      greeting: invitationGreeting(signAs),
+      expires: made.expires,
+    })
     inv.ender = setTimeout(
       () => {
         if (invitation.current !== inv || inv.answer) return
@@ -264,18 +271,10 @@ export function useHost({ user, onNote }: { user: string; onNote: (sentence: str
       if (waited.waiting) return
       stopPolling(inv)
       inv.answer = waited.answer
-      const matching = await matchingCode(inv.offer.sdp, waited.answer.sdp)
-      if (invitation.current !== inv) return
-      if (!matching) {
-        void client.settle('decline', inv.code, inv.secret)
-        sessionNow.close('', false)
-        return reset('Somebody answered with a connection that could not be checked, so they were not let in')
-      }
-      matchingNow.current = matching
       turn.current.helper = waited.helper
-      setState({ phase: 'asked', helper: waited.helper, matching })
+      setState({ phase: 'asked', helper: waited.helper })
     }, POLL_MS)
-  }, [user, reset, tell, onMessage, checkHandle, snapshot])
+  }, [user, signAs, reset, tell, onMessage, checkHandle, snapshot])
 
   const allow = useCallback(async () => {
     const inv = invitation.current

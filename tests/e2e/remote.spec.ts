@@ -78,6 +78,8 @@ test('a helper is let in, given control, works Peri, and is ended', async ({ pag
   await user.locator('[aria-label="Invite a helper"]').click()
   const link = (await user.locator('.remote-link').textContent())!.trim()
   expect(link).toMatch(/\/helper#[a-z2-9]{10}$/)
+  // What is copied is a word from the user and then the link — a guest's unsigned.
+  await expect(user.locator('.remote-invitation')).toContainText('Hello. Would you help me with Peri')
 
   // The helper, from the link, with no account.
   const helper = await context.newPage()
@@ -86,15 +88,14 @@ test('a helper is let in, given control, works Peri, and is ended', async ({ pag
   await expect(helper.locator('.helper-join')).toContainText('Guest asked you to help')
   await helper.locator('.helper-name input').fill('Kim')
   await helper.locator('[aria-label="Join"]').click()
-  const code = (await helper.locator('.helper-code').textContent())!.trim()
-  expect(code).toMatch(/^\d{3} \d{3}$/)
-
-  // The user is asked with the same code, and letting them in shows the board and the bar.
-  await expect(user.locator('.edit-modal-scrim')).toContainText(code)
+  // The user is asked by the name they typed, and letting them in shows the board and the bar.
+  await expect(user.locator('.edit-modal-scrim')).toContainText('Kim wants to help')
   await answer(user, 'Let them in')
   await expect(user.locator('.remote-bar')).toContainText('Kim is helping')
   await expect(user.locator('.top-panel.open')).toHaveCount(0)
-  await expect(helper.locator('.helper-status')).toContainText('Guest has control')
+  // Control is worked through the picture, so it is not asked for before there is one.
+  await expect(helper.locator('.helper-status')).toContainText('Guest is not sharing their screen')
+  await expect(helper.locator('[aria-label="Ask for control"]')).toHaveCount(0)
 
   // Nothing of the user's reaches the helper until it is turned on.
   await expect(helper.locator('.helper-waiting')).toBeVisible()
