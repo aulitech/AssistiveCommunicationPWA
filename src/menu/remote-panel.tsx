@@ -101,9 +101,7 @@ function Invitation({ host }: { host: Host }) {
             </>
           )}
 
-          {state.phase === 'asked' && (
-            <p className="help-text">{state.helper} has answered.</p>
-          )}
+          {state.phase === 'asked' && <p className="help-text">{state.helper} has answered.</p>}
 
           {(state.phase === 'connecting' || state.phase === 'connected') && (
             <>
