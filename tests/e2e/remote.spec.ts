@@ -81,6 +81,18 @@ test('a helper is let in, given control, works Peri, and is ended', async ({ pag
   // What is copied is a word from the user and then the link — a guest's unsigned.
   await expect(user.locator('.remote-invitation')).toContainText('Hello. Would you help me with Peri')
 
+  // Sent from the user's own Mail: a helper saved, and one dwell hands the
+  // device a mailto: address — Peri itself goes nowhere, and the invitation
+  // still stands for the helper to open.
+  await user.locator('[aria-label="Add a helper"]').click()
+  const fields = user.locator('.send-add input')
+  await fields.nth(0).fill('Kim')
+  await fields.nth(1).fill('kim@example.com')
+  await user.locator('.send-add [aria-label="Save"]').click()
+  await user.locator('[aria-label="Email Kim"]').click()
+  await expect(user.locator('.send-invitation [role="status"]')).toContainText('Mail is open')
+  await expect(user.locator('.remote-link')).toHaveText(link)
+
   // The helper, from the link, with no account.
   const helper = await context.newPage()
   helper.on('pageerror', e => errors.push(String(e)))
