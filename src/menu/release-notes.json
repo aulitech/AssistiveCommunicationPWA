@@ -1,5 +1,29 @@
 [
   {
+    "version": "11.16.0",
+    "date": "2026-12-19",
+    "commits": [
+      {
+        "subject": "Format the remote help panel",
+        "body": []
+      },
+      {
+        "subject": "Remote help: a polite invitation, no matching code, and no screen sharing where it cannot work",
+        "body": [
+          {
+            "text": "What Copy the invitation copies is now a short word from the user and then the link — \"Hello, it's Sam. Would you help me with Peri, the app I talk with? Open this link to join me. It works once, for ten minutes:\" — so what arrives says who is asking and why before it asks anybody to open anything. A guest's is unsigned. The panel shows it as it will be sent."
+          },
+          {
+            "text": "The six-digit code both screens showed is gone: the user lets a helper in by the name they typed, if they invited them."
+          },
+          {
+            "text": "On Android, and in any browser with no screen capture, Share screen is no longer on the bar, and nor is Give control, which is worked through a picture of the screen; the panel says so. The helper's page offers Ask for control only while a screen is shared."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "11.15.0",
     "date": "2026-12-18",
     "commits": [
